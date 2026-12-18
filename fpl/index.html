@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FPL season hub</title>
-<meta name="claude:search" content="A Fantasy Premier League season hub in Everton royal blue, opening on a layered hero where a cut-out player stands between giant moving type. It tracks overall rank, gameweek points, squad, captain picks, chips, mini-league tables and a fixture difficulty ticker. A manager plans transfers, ticks off a deadline checklist and keeps notes for the next gameweek. Think of it as a personal FPL dashboard and command centre.">
+<meta name="claude:search" content="A Fantasy Premier League season hub in Everton royal blue, opening on a layered hero where a cut-out player stands between giant moving type. It tracks overall rank, gameweek points, squad, captain picks, chips, mini-league tables and a fixture difficulty ticker. A manager plans transfers (with a saved plan that loads into the planner), ticks off a deadline checklist and keeps notes for the next gameweek. Think of it as a personal FPL dashboard and command centre.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
@@ -199,6 +199,10 @@ tr.me td:first-child{box-shadow:inset 4px 0 var(--gold)}
 .form select,.form input,textarea{min-height:44px;border-radius:12px;border:1px solid transparent;background:#fff;color:#0a133d;padding:8px 12px;width:100%}
 textarea{min-height:150px;resize:vertical;line-height:1.5}
 .moves{margin-top:16px}
+.saved{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:18px;background:#00000026}
+.saved b{display:block;font-size:17px}
+.saved p{margin:6px 0 10px;font-size:15px;color:var(--mute)}
+.saved .row{display:flex;gap:10px;flex-wrap:wrap}
 .move{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .move .o{color:var(--down);font-weight:600}.move .i{color:var(--up);font-weight:600}
 .move button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:none;font-size:20px}
@@ -338,9 +342,10 @@ footer code{background:#ffffff14;padding:2px 6px;border-radius:6px;color:#fff}
 <section class="band blue" id="planner">
   <div class="wrap">
     <h2 id="plh">Transfer planner</h2>
-    <p class="lede">Line up moves for the next deadline. The budget uses current prices, so your actual selling price may be a little lower.</p>
+    <p class="lede" id="pll">Line up moves for the next deadline. Players coming in use the latest prices; players going out use your selling price where it’s known, otherwise the current price.</p>
     <div class="plan">
       <div class="check" style="background:var(--card)">
+        <div class="saved" id="saved" hidden></div>
         <form class="form" id="pform">
           <label>Out<select id="pout"></select></label>
           <label>In<input id="pin" list="plist" placeholder="Search a player" autocomplete="off"></label>
@@ -393,6 +398,7 @@ footer code{background:#ffffff14;padding:2px 6px;border-radius:6px;color:#fff}
 </footer>
 
 <script src="data/fpl.js"></script>
+<script src="data/plan.js"></script>
 <script>
 {
 const D = window.FPL || {};
@@ -594,13 +600,37 @@ const P = D.players || [];
 const label = p => `${p.name} (${p.team}, ${p.pos}, ${money(p.price)})`;
 $('pout').innerHTML = S.map(p => `<option value="${esc(p.id)}">${esc(p.name)} · ${esc(p.pos)} · ${money(p.price)}</option>`).join('');
 $('plist').innerHTML = P.filter(p => !S.some(s => s.id === p.id)).sort((a, b) => b.pts - a.pts).map(p => `<option value="${esc(label(p))}"></option>`).join('');
+const SP = window.FPL_PLAN;
+const livePrice = m => (P.find(p => p.id === m.in.id) || m.in).price;
+const loadPlan = () => { st.plan = SP.moves.map(m => ({out:{...m.out}, in:{...m.in}})); st.planFor = {gw:SP.gw, ft:SP.ft, id:SP.id}; };
+if (SP && !(st.seeded || []).includes(SP.id)) {
+  st.seeded = [...(st.seeded || []), SP.id];
+  if (!st.plan.length) loadPlan();
+  save();
+}
+const drawSaved = () => {
+  if (!SP) return;
+  const on = st.planFor?.id === SP.id;
+  $('saved').hidden = false;
+  $('saved').innerHTML = `<b>${esc(SP.title)}</b><p>${esc(SP.why)}</p><div class="row">${on ? '<span class="note">Loaded below. Edit it freely.</span>' : '<button class="btn solid" type="button" id="pload">Load this plan</button>'}<button class="btn" type="button" id="pclear">Clear planner</button></div>`;
+};
+$('saved').addEventListener('click', e => {
+  if (e.target.id === 'pload') loadPlan();
+  else if (e.target.id === 'pclear') { st.plan = []; st.planFor = null; }
+  else return;
+  save(); drawPlan();
+});
 const drawPlan = () => {
   let bank = M.bank || 0;
+  const pf = st.planFor && st.planFor.gw >= (meta.nextGw || 0) ? st.planFor : null;
+  $('plh').textContent = pf ? `Transfer plan for GW${pf.gw}` : 'Transfer planner';
+  drawSaved();
   $('moves').innerHTML = st.plan.length ? st.plan.map((m, i) => {
+    m.in.price = livePrice(m);
     const d = m.out.price - m.in.price; bank += d;
     return `<div class="move"><span class="o">${esc(m.out.name)}<br><small class="note">${esc(m.out.team)} · ${money(m.out.price)}</small></span><span aria-hidden="true">→</span><span class="i">${esc(m.in.name)}<br><small class="note">${esc(m.in.team)} · ${money(m.in.price)}</small></span><span class="d num ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '+' : '−'}${money(Math.abs(d))}</span><button type="button" id="rm${i}" aria-label="Remove move">×</button></div>`;
   }).join('') : '<p class="note">No moves planned. Pick who goes out and who comes in.</p>';
-  const ft = M.freeTransfers ?? 1, hit = Math.max(0, st.plan.length - ft) * 4;
+  const ft = pf ? pf.ft : (M.freeTransfers ?? 1), hit = Math.max(0, st.plan.length - ft) * 4;
   $('ptot').innerHTML = [[money(bank), 'Bank after moves', bank < 0 ? 'down' : ''], [`${st.plan.length}/${ft}`, 'Transfers used'], [hit ? `-${hit}` : '0', 'Points hit', hit ? 'down' : '']]
     .map(([v, l, c]) => `<div><b class="num ${c}">${esc(v)}</b><small>${esc(l)}</small></div>`).join('');
 };
@@ -609,7 +639,8 @@ $('pform').addEventListener('submit', e => {
   const out = S.find(p => String(p.id) === $('pout').value), q = $('pin').value.trim().toLowerCase();
   const inn = P.find(p => label(p).toLowerCase() === q) || P.find(p => p.name.toLowerCase() === q) || P.find(p => p.name.toLowerCase().startsWith(q) && q);
   if (!out || !inn) { $('pin').setCustomValidity('Pick a player from the list'); $('pin').reportValidity(); return; }
-  st.plan.push({out:{id:out.id, name:out.name, team:out.team, price:out.price}, in:{id:inn.id, name:inn.name, team:inn.team, price:inn.price}});
+  const known = st.plan.concat(SP ? SP.moves : []).find(m => m.out.id === out.id);
+  st.plan.push({out:{id:out.id, name:out.name, team:out.team, price:known ? known.out.price : out.price}, in:{id:inn.id, name:inn.name, team:inn.team, price:inn.price}});
   $('pin').value = ''; save(); drawPlan();
 });
 $('pin').addEventListener('input', () => $('pin').setCustomValidity(''));
