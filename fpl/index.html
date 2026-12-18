@@ -479,16 +479,19 @@ const clock = () => {
 clock(); setInterval(clock, 1000);
 const hits = H.reduce((a, h) => a + (h.hit || 0), 0);
 $('kpis').innerHTML = [
-  [M.freeTransfers ?? 1, 'Free transfers' + (meta.sample ? '' : ' (est.)')],
+  [M.freeTransfers ?? 1, (M.freeTransfers === 1 ? 'Free transfer' : 'Free transfers') + (meta.sample ? '' : ' (est.)')],
   [money(M.bank || 0), 'In the bank'],
   [money(M.value || 0), 'Squad value'],
 ].map(([v,l]) => `<div><b class="num">${esc(v)}</b><small>${esc(l)}</small></div>`).join('');
 const nextGw = meta.nextGw || meta.gw;
 $('chips').innerHTML = (D.chips || []).map(c => {
-  const shut = !c.used && nextGw > c.window[1], used = c.used != null;
-  const half = c.window[0] <= 19 && c.window[1] <= 19 ? 'First half' : 'Second half';
-  return `<div class="chip ${used ? 'used' : shut ? 'shut' : ''}">${esc(c.name)}<small>${used ? 'Played GW' + esc(c.used) : shut ? 'Expired' : half + ' · ready'}</small></div>`;
+  const used = c.used != null, shut = !used && nextGw > c.window[1], later = !used && nextGw < c.window[0];
+  const left = c.window[1] - nextGw + 1;
+  const sub = used ? 'Played GW' + c.used : shut ? 'Expired' : later ? 'Unlocks GW' + c.window[0] : `Use by GW${c.window[1]} · ${left} left`;
+  return `<div class="chip ${used ? 'used' : shut || later ? 'shut' : ''}">${esc(c.name)}<small>${esc(sub)}</small></div>`;
 }).join('');
+const expiring = (D.chips || []).filter(c => c.used == null && nextGw >= c.window[0] && nextGw <= c.window[1] && c.window[1] - nextGw < 6);
+if (expiring.length) $('gwl').textContent += ` ${expiring.map(c => c.name).join(' and ')} must be played by GW${expiring[0].window[1]} or ${expiring.length > 1 ? 'they’re' : 'it’s'} lost.`;
 const items = ['Checked injury and team news for my XI', 'Captain and vice-captain set', 'Bench order right, with a playing first sub', 'Transfers made or rolled on purpose', 'Chip decision made', 'Watched the press conferences for rotation hints'];
 const ckKey = 'gw' + nextGw;
 const drawCk = () => {
@@ -576,7 +579,7 @@ const drawLeague = () => {
   $('lgsum').innerHTML = [
     [ord(lg.rank), `of ${lg.size}` + (lg.prev ? ` · ${lg.prev > lg.rank ? 'up from' : lg.prev < lg.rank ? 'down from' : 'same as'} ${ord(lg.prev)}` : '')],
     [me && lead ? (me.rank === 1 ? `+${me.total - (rows[1]?.total ?? me.total)}` : `-${lead.total - me.total}`) : '–', me?.rank === 1 ? 'Lead over 2nd' : 'Gap to leader'],
-    [above && me ? `-${above.total - me.total}` : '–', above ? `To catch ${above.team}` : 'Nobody above you'],
+    [above && me ? (above.total === me.total ? 'Level' : `-${above.total - me.total}`) : '–', above ? (above.total === me.total ? `On points with ${above.team}` : `To catch ${above.team}`) : 'Nobody above you'],
   ].map(([v, l]) => `<div><b class="num">${esc(v)}</b><small>${esc(l)}</small></div>`).join('');
   $('lgt').innerHTML = `<thead><tr><th>Rank</th><th>Move</th><th>Team</th><th class="n">GW</th><th class="n">Total</th></tr></thead><tbody>` + rows.map(r => {
     const d = (r.prev || r.rank) - r.rank;
