@@ -259,7 +259,8 @@ def main():
     if a.if_changed and os.path.exists(OUT):
         def key(d):
             m, mg = d.get("meta", {}), d.get("manager", {})
-            return [m.get("gw"), m.get("gwFinished"), m.get("dataChecked"), m.get("deadline"), mg.get("totalPts"), mg.get("overallRank")]
+            return [m.get("gw"), m.get("gwFinished"), m.get("dataChecked"), m.get("deadline"), mg.get("totalPts"), mg.get("overallRank"),
+                    sorted((p.get("id"), p.get("status"), p.get("chance")) for p in d.get("squad", []))]  # injury news counts too
         try:
             old = json.loads(open(OUT).read().split("= ", 1)[1].rstrip().rstrip(";"))
         except Exception:
