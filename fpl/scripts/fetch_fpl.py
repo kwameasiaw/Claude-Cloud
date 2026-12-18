@@ -123,7 +123,7 @@ def live(team_id):
         if lg.get("league_type") != "x":
             continue  # private leagues only; global/country ones are huge
         st = get(f"leagues-classic/{lg['id']}/standings/")
-        rows = [{"rank": r["rank"], "prev": r["last_rank"], "manager": r["player_name"], "team": r["entry_name"],
+        rows = [{"rank": r["rank"], "prev": r["last_rank"], "team": r["entry_name"],  # team names only, no real names
                  "gw": r["event_total"], "total": r["total"], "me": r["entry"] == int(team_id)} for r in st["standings"]["results"][:50]]
         leagues.append({"id": lg["id"], "name": lg["name"], "rank": lg["entry_rank"], "prev": lg["entry_last_rank"],
                         "size": lg.get("rank_count") or len(rows), "standings": rows})
@@ -141,12 +141,12 @@ def live(team_id):
                  "gw": cur["id"], "nextGw": nxt["id"] if nxt else None, "deadline": nxt["deadline_time"] if nxt else None,
                  "updated": datetime.now(timezone.utc).isoformat(timespec="minutes"), "gwFinished": cur["finished"],
                  "dataChecked": cur.get("data_checked", False)},
-        "manager": {"id": int(team_id), "name": f"{entry['player_first_name']} {entry['player_last_name']}", "team": entry["name"],
+        "manager": {"id": int(team_id), "team": entry["name"],
                     "overallRank": entry["summary_overall_rank"], "rankPrev": hist["current"][-2]["overall_rank"] if len(hist["current"]) > 1 else None,
                     "totalPts": entry["summary_overall_points"], "gwPts": entry["summary_event_points"],
                     "bank": (last.get("bank") or 0) / 10, "value": (last.get("value") or 0) / 10,
                     "freeTransfers": free_transfers(hist["current"], hist["chips"]), "activeChip": picks.get("active_chip"),
-                    "players": entry.get("player_region_name"), "totalManagers": boot.get("total_players")},
+                    "totalManagers": boot.get("total_players")},
         "history": history, "chips": chips, "squad": squad, "leagues": leagues,
         "ticker": fdr_ticker(fixtures, teams, start_gw), "players": players,
         "everton": {"next": eve_next, "kickoff": eve_fix and eve_fix["kickoff_time"]},
@@ -205,7 +205,7 @@ def sample():
               "Ferguson's Fury", "Kendall's Kids", "Hill Dickinson Heroes", "Bramley-Moore Dockers", "Nil Satis FC", "Prince Rupert's Tower"]
     st = []
     for i, r in enumerate(rivals):
-        st.append({"team": r, "manager": "You" if i == 0 else f"Rival {i}", "total": total - (0 if i == 0 else rnd.randint(-60, 140)),
+        st.append({"team": r, "total": total - (0 if i == 0 else rnd.randint(-60, 140)),
                    "gw": history[-1]["pts"] if i == 0 else rnd.randint(38, 88), "me": i == 0})
     st.sort(key=lambda r: -r["total"])
     for i, r in enumerate(st):
@@ -231,7 +231,7 @@ def sample():
     return {
         "meta": {"sample": True, "season": "2026/27", "gw": gw, "nextGw": nxt, "deadline": deadline.isoformat(),
                  "updated": now.isoformat(timespec="minutes"), "gwFinished": True},
-        "manager": {"id": 0, "name": "You", "team": "Toffee Apple XI", "overallRank": history[-1]["rank"], "rankPrev": history[-2]["rank"],
+        "manager": {"id": 0, "team": "Toffee Apple XI", "overallRank": history[-1]["rank"], "rankPrev": history[-2]["rank"],
                     "totalPts": total, "gwPts": history[-1]["pts"], "bank": .6, "value": history[-1]["value"], "freeTransfers": 2,
                     "activeChip": None, "totalManagers": 12_400_000},
         "history": history,

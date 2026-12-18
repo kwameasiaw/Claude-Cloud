@@ -583,7 +583,7 @@ const drawLeague = () => {
   ].map(([v, l]) => `<div><b class="num">${esc(v)}</b><small>${esc(l)}</small></div>`).join('');
   $('lgt').innerHTML = `<thead><tr><th>Rank</th><th>Move</th><th>Team</th><th class="n">GW</th><th class="n">Total</th></tr></thead><tbody>` + rows.map(r => {
     const d = (r.prev || r.rank) - r.rank;
-    return `<tr class="${r.me ? 'me' : ''}"><td class="num">${esc(r.rank)}</td><td class="mv ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? '▲ ' + d : d < 0 ? '▼ ' + -d : '–'}</td><td><b>${esc(r.team)}</b><br><span class="note">${esc(r.manager)}</span></td><td class="n">${esc(r.gw)}</td><td class="n"><b>${fmt(r.total)}</b></td></tr>`;
+    return `<tr class="${r.me ? 'me' : ''}"><td class="num">${esc(r.rank)}</td><td class="mv ${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? '▲ ' + d : d < 0 ? '▼ ' + -d : '–'}</td><td><b>${esc(r.team)}</b>${r.me ? ' <span class="note">· you</span>' : ''}</td><td class="n">${esc(r.gw)}</td><td class="n"><b>${fmt(r.total)}</b></td></tr>`;
   }).join('') + '</tbody>';
 };
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; st.league = +b.id.slice(2); save(); drawLeague(); });
