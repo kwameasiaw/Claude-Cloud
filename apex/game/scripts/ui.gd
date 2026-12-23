@@ -84,7 +84,7 @@ func _process(dt):
 		elif Input.is_joy_button_pressed(p,JOY_BUTTON_DPAD_LEFT) or X<-0.6: a="left"
 		elif Input.is_joy_button_pressed(p,JOY_BUTTON_DPAD_RIGHT) or X>0.6: a="right"
 		elif Input.is_joy_button_pressed(p,JOY_BUTTON_A): a="ok"
-		elif Input.is_joy_button_pressed(p,JOY_BUTTON_B): a="back"
+		elif Input.is_joy_button_pressed(p,JOY_BUTTON_B) or (page=="pause" and Input.is_joy_button_pressed(p,JOY_BUTTON_START)): a="back"
 	if a!=held: held=a; rep=0.38; if a!="": act(a)
 	elif a!="" and a not in ["ok","back"]: rep-=dt; if rep<0: rep=0.11; act(a)
 func txt(p:Vector2,s:String,f:Font,z:int,c:Color,al:=0): var w=f.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,z).x; draw_string(f,p-Vector2(w*0.5*al,0),s,HORIZONTAL_ALIGNMENT_LEFT,-1,z,c)
@@ -94,7 +94,8 @@ func _draw():
 	if page=="loading":
 		draw_rect(Rect2(Vector2.ZERO,S),Color(0.010,0.012,0.018)); draw_rect(Rect2(0,S.y*0.62,S.x*prog,3),ca); txt(Vector2(90,S.y*0.58),loadt,xb,150,W); txt(Vector2(96,S.y*0.62+50),loads,cb,30,Color(1,1,1,0.6)); txt(Vector2(S.x-90,S.y*0.62+50),"%d %%"%int(prog*100),cb,30,Color(1,1,1,0.6),2); txt(Vector2(96,S.y-60),tip,cm,24,Color(1,1,1,0.45)); return
 	# left-hand glass
-	var n=24; for i in n: draw_rect(Rect2(S.x*0.62*i/n,0,S.x*0.62/n+1,S.y),Color(0.008,0.010,0.016,0.86*pow(1.0-float(i)/n,0.9)))
+	var g0=Color(0.008,0.010,0.016,0.88); var g1=Color(g0,0.62); var g2=Color(g0,0.0); var w1=S.x*0.30; var w2=S.x*0.66
+	draw_polygon(PackedVector2Array([Vector2.ZERO,Vector2(w1,0),Vector2(w1,S.y),Vector2(0,S.y)]),PackedColorArray([g0,g1,g1,g0])); draw_polygon(PackedVector2Array([Vector2(w1,0),Vector2(w2,0),Vector2(w2,S.y),Vector2(w1,S.y)]),PackedColorArray([g1,g2,g2,g1]))
 	if page=="pause" or page=="results": draw_rect(Rect2(Vector2.ZERO,S),Color(0.0,0.0,0.01,0.45))
 	var x=90.0-30.0*(1.0-e); var y=92.0
 	if page=="main": txt(Vector2(x,y+96),"APEX",xb,176,W); txt(Vector2(x+4,y+142),"WORLD TOUR",cb,40,ca.lerp(W,0.25)); y+=196

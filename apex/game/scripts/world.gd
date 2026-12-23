@@ -286,7 +286,7 @@ func _gate():
 		for k in g: var a=A[k]; var b=A[k+1]; var d=b-a; var m=(a+b)*0.5; var B=Basis(Vector3.FORWARD*-1,atan2(d.y,d.x)); bs.append(x0*Transform3D(B*Basis.from_scale(Vector3(d.length()*1.02,0.10,0.9)),Vector3(m.x*1.01,m.y*1.01+0.02,0))); bc.append(x0*Transform3D(B*Basis.from_scale(Vector3(d.length()*1.12,1.5,2.4)),Vector3(m.x*1.11,m.y*1.10+0.1,0)))
 		var bm=BoxMesh.new(); bm.size=Vector3.ONE; _multi(bm,em,bs,[],3000.0,4000.0); _multi(bm,cm,bc,[],3000.0,4000.0)
 	var x1=at(z0*step,0); var lb=Label3D.new(); lb.font_size=220; lb.pixel_size=0.0075; lb.outline_size=0; lb.modulate=Color(1,1,1); lb.layers=bit; lb.shaded=false; lb.transform=x1*Transform3D(Basis(),Vector3(0,9.4,1.4)); add_child(lb); next_label=lb; lb.text="WORLD GATE"
-	for k in 5: var l=OmniLight3D.new(); l.omni_range=22; l.light_energy=2.2; l.light_color=Color(1,0.95,0.88).lerp(cfg.ca,0.35); l.light_cull_mask=bit; add_child(l); l.transform=at((k-2)*32.0,0,5.6)
+	for k in 5: var l=OmniLight3D.new(); l.omni_range=22; l.light_energy=2.2; l.light_color=Color(1,0.95,0.88).lerp(cfg.ca,0.35); l.layers=bit; l.light_cull_mask=bit; add_child(l); l.transform=at((k-2)*32.0,0,5.6)
 	# earth berm over the tunnel
 	var bv=PackedVector3Array(); var bn=PackedVector3Array(); var bi=PackedInt32Array(); var pf=[[-15.0,-0.6],[-11.0,3.0],[-7.0,8.0],[-2.5,9.4],[2.5,9.4],[7.0,8.0],[11.0,3.0],[15.0,-0.6]]; var np=[[-1,0.4],[-0.8,0.6],[-0.5,0.85],[-0.1,1],[0.1,1],[0.5,0.85],[0.8,0.6],[1,0.4]]
 	for i in range(z0,z1+1):

@@ -99,11 +99,13 @@ func show_car(p:int):
 	shown=p
 	if state!="menu": return
 	if mcar: mcar.free()
-	var w=worlds[D.WORLDS[set_.dest]]; mcar=CarVis.make(D.CARS[set_["car%d"%p]],set_["paint%d"%p],w.bit,true); add_child(mcar); mcar.transform=w.at(176,1.2); mcar.w[0].rotation.y=0.35; mcar.w[1].rotation.y=0.35
+	var w=worlds[D.WORLDS[set_.dest]]; mcar=CarVis.make(D.CARS[set_["car%d"%p]],set_["paint%d"%p],w.bit,true); add_child(mcar); mcar.transform=w.at(176,1.2); mcar.w[0].rotation.y=0.35; mcar.w[1].rotation.y=0.35; get_viewport().msaa_3d=Viewport.MSAA_4X if cfg.quality>0 else Viewport.MSAA_2X
+	for L in [[Vector3(-4.2,4.6,-3.4),5.0,Color(1,0.97,0.92)],[Vector3(4.4,4.2,-1.0),3.6,Color(0.86,0.93,1.0)],[Vector3(0.5,4.8,4.6),4.0,Color(1,0.95,0.88)]]: # showroom softboxes
+		var l=OmniLight3D.new(); l.position=L[0]; l.light_energy=L[1]; l.light_color=L[2]; l.omni_range=9.5; l.light_size=0.8; l.layers=w.bit; l.light_cull_mask=w.bit; mcar.add_child(l)
 func _menu(dt):
 	mt+=dt; var w=worlds.get(D.WORLDS[set_.dest])
 	if not w or not mcar: return
-	var gar=ui.page.begins_with("garage"); var a=mt*(0.22 if gar else 0.09)+2.6; var r=5.9 if gar else 6.9; var c=mcar.transform; var o=c.origin+Vector3.UP*0.62; var p=o+Vector3(sin(a)*r,0.45+0.35*sin(mt*0.13),cos(a)*r); mcam.fov=44; mcam.transform=Transform3D(Basis(),p).looking_at(o,Vector3.UP); mcam.h_offset=-1.25; mcam.v_offset=0.25; w.light_lamps(p,maxf(atmos.night,0.6 if atmos.storm>0.6 else 0.0)); var on=atmos.night>0.12 or atmos.rain>0.3
+	var gar=ui.page.begins_with("garage"); var a=mt*(0.22 if gar else 0.09)+2.6; var r=6.5 if gar else 6.9; var c=mcar.transform; var o=c.origin+Vector3.UP*0.62; var p=o+Vector3(sin(a)*r,0.45+0.35*sin(mt*0.13),cos(a)*r); mcam.fov=44; mcam.transform=Transform3D(Basis(),p).looking_at(o,Vector3.UP); mcam.h_offset=-1.0 if gar else -1.25; mcam.v_offset=0.25; w.light_lamps(p,maxf(atmos.night,0.6 if atmos.storm>0.6 else 0.0)); var on=atmos.night>0.12 or atmos.rain>0.3
 	for l in mcar.heads: l.visible=on
 	mcar.drl.emission_energy_multiplier=5.0; _probe(mcar.global_position+Vector3.UP*0.9,w,0.4)
 var _pt:=0.0
@@ -120,6 +122,7 @@ func _clear():
 	for b in boxes: b.queue_free()
 	vis=[]; views=[]; huds=[]; boxes=[]; cars=[]; inps=[]
 	if ghost: ghost.queue_free(); ghost=null
+	get_viewport().msaa_3d=Viewport.MSAA_DISABLED
 	if mcar: mcar.queue_free(); mcar=null
 	snd.clear(); atmos.split=false; get_viewport().disable_3d=false
 	for k in skid: skid[k].visible_instance_count=0; skn[k]=0
@@ -139,6 +142,7 @@ func start_race():
 		if not pl: Driver.new(c,UI.DF[s.diff][1]*(1.0+0.012*(riv-i)-0.02))
 		else: c.auto=s.auto1 if h==0 else s.auto2; c.assist=[0.0,0.55,1.0][s.assist]
 		snd.add_car(c,pl,i)
+		if auto.has("skip"): c.place(w0.length-float(auto.skip)-i*8.2,-2.7 if i%2==0 else 2.7); c.lapdist=c.s; c.vel=c.fwd*55.0; X0[i]=c.xform(); X1[i]=X0[i]
 	var pads=Input.get_connected_joypads()
 	if two: inps=[Inp.new(pads[0]),Inp.new(pads[1])] if pads.size()>1 else ([Inp.new("kb1"),Inp.new(pads[0])] if pads.size()==1 else [Inp.new("kb1"),Inp.new("kb2")])
 	else: inps=[Inp.new(cfg.input)]
@@ -148,9 +152,10 @@ func start_race():
 		if two:
 			var b=SubViewportContainer.new(); b.stretch=true; b.position=Vector2(0,h*501); b.size=Vector2(ui.size.x,ui.size.y*0.5-1); hold.add_child(b); var sv=SubViewport.new(); b.add_child(sv); sv.world_3d=get_viewport().world_3d; boxes.append(b); sv.add_child(v); _vp(sv,0.75)
 		else: add_child(v)
-		v.setup(h,cfg.quality,two); v.cam.current=true
-		if two: boxes[h].material=v.lm
-		else: var pr=ColorRect.new(); pr.material=v.lm; pr.set_anchors_preset(Control.PRESET_FULL_RECT); pr.mouse_filter=Control.MOUSE_FILTER_IGNORE; hold.add_child(pr); posts.append(pr)
+		v.setup(h,cfg.quality); v.cam.current=true
+		var pr=ColorRect.new(); pr.material=v.lm; pr.set_anchors_preset(Control.PRESET_FULL_RECT); pr.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		if two: boxes[h].get_child(0).add_child(pr)
+		else: hold.add_child(pr); posts.append(pr)
 		views.append(v); var hd=Hud.new(); hd.v=v; hd.g=self; hold.add_child(hd); huds.append(hd)
 		if two: hd.set_anchors_preset(Control.PRESET_TOP_LEFT); hd.position=Vector2(0,h*ui.size.y*0.5); hd.size=Vector2(ui.size.x,ui.size.y*0.5-1); hd.clip_contents=true
 	if two: get_viewport().disable_3d=true
@@ -223,7 +228,7 @@ func _phys(dt):
 			if o.reset and state!="grid": c.reset_to_track()
 			if c.hit>0.25 and c.hit>c.get_meta("ph",0.0)+0.1: inp.rumble(c.hit,c.hit,0.22)
 			c.set_meta("ph",c.hit)
-			if c.offroad>0.9 and c.speed>8: c.valid=c.valid and c.offroad<1.0
+			if c.offroad>0.9 and c.speed>8: if c.valid and c.offroad>=1.0: c.valid=false; _dbg('invalid s=%d lat=%.1f'%[int(c.lapdist),c.lat])
 		elif c.ai: c.ai.think(dt,cars,atmos.wet)
 		c.draft=0.0
 		for o in cars:
@@ -233,7 +238,7 @@ func _phys(dt):
 		if c.ai and c.human<0 and show_pos:
 			var lead=-1e9
 			for o in cars: lead=maxf(lead,o.total if o.human>=0 else -1e9)
-			c.pow_mul=1.0+clampf((lead-c.total)/900.0,-0.07,0.05)*(1.0 if set_.diff<3 else 0.3)
+			c.pow_mul=float({"huracan":1.45,"porsche":1.30,"f80":1.0,"chiron":1.05,"jesko":0.88}[c.key])*(1.0+clampf((lead-c.total)/900.0,-0.07,0.05)*(1.0 if set_.diff<3 else 0.3))
 	for i in cars.size():
 		var c=cars[i]; X0[i]=X1[i]; c.tick(dt); X1[i]=c.xform()
 		if state!="grid" and not c.finished: c.lap_time+=dt
@@ -258,6 +263,7 @@ func _proc(dt):
 	if cfg.fps: fpsl.text="%d fps   %d%%"%[Engine.get_frames_per_second(),int(_vps()[-1].scaling_3d_scale*100)]
 	if state=="boot" or busy: return
 	if not paused: atmos.step(dt)
+	if state=="menu" and auto.has("menushot"): _menushot()
 	if state=="menu": _menu(dt); snd.update(dt,[],atmos,true); return
 	if state not in ["grid","race","done"]: return
 	if Input.is_physical_key_pressed(KEY_ESCAPE) or _start():
@@ -283,6 +289,10 @@ func _proc(dt):
 	if views.size()==1: _probe(views[0].vis.global_position+Vector3.UP*0.9,views[0].car.world,0.12)
 	snd.update(dt,views,atmos,false); _dynres(dt)
 	if auto.has("shot"): _autoshot(dt)
+	if auto.has("log"):
+		if int(clock/20.0)!=_li: _li=int(clock/20.0); print("t=%d "%int(clock)," | ".join(order().map(func(c): return "%s L%d %s s=%d v=%d%s"%[c.name,c.lap,c.world.id,int(c.lapdist),int(c.speed*3.6)," FIN %.1f"%c.finish_time if c.finished else ""])))
+		if state=="done" or clock>float(auto.log): print("END state=",state," res="); for r in ui.res: print("   ",r)
+		if state=="done" or clock>float(auto.log): print("best ",best); get_tree().quit()
 	var all=cars.all(func(c): return c.human<0 or c.finished)
 	if all: endt+=dt
 	if endt>5.5 and state!="done": _results()
@@ -296,6 +306,7 @@ func _input(ev):
 		if ev.button_index==MOUSE_BUTTON_WHEEL_UP: inps[0].wheel=1
 		elif ev.button_index==MOUSE_BUTTON_WHEEL_DOWN: inps[0].wheel=-1
 func pause(p:bool):
+	_esc=true; ui.held="back" # swallow the key press that got us here
 	paused=p; ui.showing=p; ui.stack=[]; ui.page="pause"; ui.sel=0; ui.an=0
 	if p: snd.play("back")
 	for v in vis: _freeze(v,p)
@@ -363,4 +374,12 @@ func _autoshot(dt):
 		for b in boxes: b.get_child(0).disable_3d=not rn
 	for k in atmos.envs: atmos.envs[k].vp.render_target_update_mode=SubViewport.UPDATE_ALWAYS if rn else SubViewport.UPDATE_DISABLED
 	if clock>=float(L[_sn]):
-		_sn+=1; var im=get_viewport().get_texture().get_image(); im.save_png(auto.get("out","/tmp/x")+"_%d.png"%_sn); print("shot ",_sn," clock ",snappedf(clock,.1)," s=",int(cars[-1].lapdist)," v=",int(cars[-1].speed*3.6)," lap ",cars[-1].lap)
+		_sn+=1; var im=(get_tree().root if boxes.is_empty() else get_tree().root).get_texture().get_image(); im.save_png(auto.get("out","/tmp/x")+"_%d.png"%_sn); print("lights ",vis[cars.size()-1].heads.map(func(l): return [l.visible,l.light_energy,l.global_position,l.light_cull_mask])," car ",cars[-1].pos," night ",atmos.night); print("shot ",_sn," clock ",snappedf(clock,.1)," s=",int(cars[-1].lapdist)," v=",int(cars[-1].speed*3.6)," lap ",cars[-1].lap)
+
+var _mk:=0; var _li:=-1
+func _menushot(): # page list like main,setup,garage1; captures each
+	var L=auto.menushot.split(","); _mk+=1
+	if _mk%5==1:
+		if _mk/5>=L.size(): get_tree().quit(); return
+		ui.page=L[_mk/5]; ui.an=1.0; ui.sel=1; mt=float(auto.get("mt","0"))+_mk*0.3; if ui.page=="results": ui.res=[["","DRIVER","CAR","TIME","BEST LAP","",2],["1","YOU","JESKO","5:12.333","1:41.222","FASTEST",1]]
+	if _mk%5==0: get_viewport().get_texture().get_image().save_png(auto.out+"_%d.png"%(_mk/5)); print("menu ",L[_mk/5-1])

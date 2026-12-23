@@ -26,6 +26,7 @@ func think(dt:float,cars:Array,wet:float):
 	var h=w.wd[i]*0.5-1.15; var la=5.0+c.speed*0.34; var j=posmod(i+int(la/w.step),n); var tl=clampf(line(w,j)+off+0.25*sin(c.dist_done*0.011+seed_),-h,h); var tp=w.P[j]+w.R[j]*tl; var d3=tp-c.pos; var x=d3.x*c.right.x+d3.z*c.right.z; var z=d3.x*c.fwd.x+d3.z*c.fwd.z; var ang=atan2(x,z); var L=maxf(sqrt(x*x+z*z),1.0); var dw=atan(2.0*c.wb*sin(ang)/L); var mu0=c.grip*lerpf(1.0,0.74,wet); var dm=clampf(atan(c.wb*mu0*9.81*1.15/maxf(c.speed*c.speed,1.0))+0.105,0.0,0.6)
 	var ff=dw*(1.0+c.speed*c.speed*0.0009); c.steer=clampf(ff/dm*1.05,-1,1)
 	var k=posmod(i+int((c.speed*0.10+2.0)/w.step),n); var vt=lerpf(a[k],b[k],clampf(wet*1.15,0,1))*skill*(1.0+0.012*sin(c.dist_done*0.004+seed_)); vt=minf(vt,follow); if absf(ang)>0.5: vt=minf(vt,14.0)
+	if absf(c.lat)>h+0.15 and c.speed>12.0: vt*=0.86
 	var e=vt-c.speed; c.thr=clampf(0.45+e*0.5,0,1) if e>-0.4 else 0.0; c.brk=clampf((-e-0.4)*0.6,0,1); var sl=absf(c.vlat)/maxf(c.speed,5.0); var dl=c.lat-line(w,i)-off; if absf(dl)>2.2 and dl*w.kl[i]>0.0 and absf(w.kl[i])>0.003: c.thr*=0.5; c.brk=maxf(c.brk,0.25 if c.speed>12.0 else 0.0)
 	if sl>0.14: c.thr*=0.4
 	if c.locked: c.thr=0.5+0.5*sin(c.dist_done+Time.get_ticks_msec()*0.004+seed_); return

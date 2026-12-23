@@ -41,6 +41,7 @@ static func make(k:String,paint_i:=0,b:=1,player:=true,is_ghost:=false)->CarVis:
 				"bronze": m=std("bronze",Color(0.45,0.30,0.16),1.0,0.32)
 				_: m=std("dark",Color(0.015,0.015,0.016),0.0,0.75)
 			mi.set_surface_override_material(i,gm if gm else m)
+		mi.lod_bias=6.0 if player else 1.6
 		if gm: mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if not is_ghost:
 		v.blob=MeshInstance3D.new(); var q=PlaneMesh.new(); q.size=Vector2(2.9,5.6); v.blob.mesh=q; v.blob.material_override=RaceWorld.smat("blob"); v.blob.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; v.blob.position.y=0.022; v.add_child(v.blob); v._lights(player); v._fx()
@@ -50,8 +51,8 @@ func set_paint(i:int):
 	var white=(i%D.PAINTS.size()==0 and key=="jesko") or p[0]=="Bianco"; paintm.set_shader_parameter("metallic",0.12 if white else (0.25 if p[0]=="Nardo" else 0.55))
 func _lights(player:bool):
 	for sx in ([-0.62,0.62] if player else [0.0]):
-		var l=SpotLight3D.new(); l.position=Vector3(sx,0.66,-2.15); l.rotation=Vector3(deg_to_rad(-3.2),deg_to_rad(-sx*4.0),0); l.spot_range=110 if player else 55; l.spot_angle=30 if player else 34; l.spot_angle_attenuation=1.4; l.spot_attenuation=0.75; l.light_color=Color(0.90,0.95,1.0); l.light_energy=26; l.shadow_enabled=player and sx<0; l.visible=false; l.light_volumetric_fog_energy=0.6; l.shadow_bias=0.05; add_child(l); heads.append(l)
-	brakeL=OmniLight3D.new(); brakeL.position=Vector3(0,0.7,2.75); brakeL.omni_range=6.0; brakeL.light_color=Color(1,0.05,0.02); brakeL.visible=false; add_child(brakeL)
+		var l=SpotLight3D.new(); l.position=Vector3(sx,0.66,-2.15); l.rotation=Vector3(deg_to_rad(-3.2),deg_to_rad(-sx*4.0),0); l.spot_range=110 if player else 55; l.spot_angle=36 if player else 34; l.spot_angle_attenuation=1.4; l.spot_attenuation=0.75; l.light_color=Color(0.90,0.95,1.0); l.light_energy=60; l.shadow_enabled=player and sx<0; l.visible=false; l.light_volumetric_fog_energy=0.6; l.shadow_bias=0.05; add_child(l); heads.append(l)
+	brakeL=OmniLight3D.new(); brakeL.position=Vector3(0,0.6,3.0); brakeL.omni_range=4.2; brakeL.layers=bit; brakeL.light_color=Color(1,0.05,0.02); brakeL.visible=false; add_child(brakeL)
 static func puff()->Texture2D:
 	if shared.has("puff"): return shared["puff"]
 	var im=Image.create(128,128,true,Image.FORMAT_RGBA8); var n=FastNoiseLite.new(); n.frequency=0.022; n.fractal_octaves=4; n.seed=4
@@ -71,16 +72,17 @@ func _fx():
 	flame=_ps(10,0.10,Vector3(0,0.42,2.35),Vector3(0.22,0.03,0.02),Vector3(0,0,1),2.0,5.0,8,Vector3.ZERO,0.10,0.24,0.4,0.9,fm,Vector2(1,1)); flame.process_material.inherit_velocity_ratio=1.0
 func set_bit(b:int):
 	bit=b; for n in find_children("*","GeometryInstance3D",true,false): n.layers=b
-	for l in heads: l.light_cull_mask=b; l.shadow_caster_mask=b
-	if brakeL: brakeL.light_cull_mask=b
+	for l in heads: l.layers=b; l.light_cull_mask=b; l.shadow_caster_mask=b
+	if brakeL: brakeL.layers=b; brakeL.light_cull_mask=b
 	for p in [smoke,spray,sparks,flame]: if p: p.layers=b
 func sync(c:RCar,x:Transform3D,night:float,wet:float,light:Color,near:bool):
 	transform=x; var rb=Basis(Vector3.RIGHT,c.pitch)*Basis(Vector3.BACK,-c.roll); body.transform=Transform3D(rb,Vector3(0,c.heave+randf_range(-1,1)*0.006*c.bump*clampf(c.speed*0.05,0,1),0))
 	for i in 4:
 		var st=c.delta if i<2 else 0.0; var B=Basis(Vector3.UP,st); var o=w[i].position; w[i].transform=Transform3D(B*Basis(Vector3.RIGHT,-c.roll_a[i]),o); cal[i].transform=Transform3D(B,cal[i].position)
 	var on=night>0.12 or wet>0.6; var bk=c.brk>0.05 and c.gear>0 or c.locked; tail.emission_energy_multiplier=(9.0 if bk else (2.6 if on else 0.9)); drl.emission_energy_multiplier=lerpf(2.2,7.0,night)
-	for l in heads: l.visible=on and near; l.light_energy=lerpf(9.0,30.0,night)
-	brakeL.visible=near and on; brakeL.light_energy=2.6 if bk else 0.7
+	for l in heads: l.visible=on and near; l.light_energy=lerpf(12.0,70.0,night)
+	brakeL.visible=near and on; brakeL.light_energy=0.35*(2.6 if bk else 0.7)
 	for m in _sm: m.emission_enabled=false
 	var sl=maxf(maxf(c.slip[2],c.slip[3]),maxf(c.slip[0],c.slip[1])*0.7); smoke.emitting=near and c.speed>1.0 and (sl>0.22 and c.wet<0.35 or c.offroad>0.2 and c.speed>9.0); _sm[0].albedo_color=(Color(0.86,0.86,0.88) if c.offroad<0.2 else light); smoke.amount_ratio=clampf(sl*1.2+c.offroad,0.15,1.0)
+	_sm[1].albedo_color.a=lerpf(0.8,0.30,night)
 	spray.emitting=near and c.wet>0.15 and c.speed>9.0; spray.amount_ratio=clampf(c.wet*c.speed/55.0,0.05,1.0); sparks.emitting=near and (c.scrape>0.3 and c.speed>8.0 or c.hit>0.35); sparks.position.x=absf(sparks.position.x)*(c.hit_side if c.hit_side!=0 else 1.0); flame.emitting=near and (c.shift_t>0.02 and c.rpm>c.red*0.72 and c.thr>0.5 or c.limiter and c.thr>0.9 and randf()<0.3)
