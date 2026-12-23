@@ -70,11 +70,16 @@ func _fx():
 	sparks=_ps(40,0.6,Vector3(1.0,0.45,0),Vector3(0.05,0.15,1.6),Vector3(0,0.6,1),3.0,11.0,45,Vector3(0,-9.8,0),0.5,1.0,0.3,1.0,km,Vector2(0.022,0.16)); sparks.process_material.particle_flag_align_y=true; km.billboard_mode=BaseMaterial3D.BILLBOARD_DISABLED
 	var fm=StandardMaterial3D.new(); fm.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED; fm.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; fm.blend_mode=BaseMaterial3D.BLEND_MODE_ADD; fm.albedo_texture=puff(); fm.vertex_color_use_as_albedo=true; fm.billboard_mode=BaseMaterial3D.BILLBOARD_PARTICLES; fm.albedo_color=Color(2.4,1.2,0.6)*2.0
 	flame=_ps(10,0.10,Vector3(0,0.42,2.35),Vector3(0.22,0.03,0.02),Vector3(0,0,1),2.0,5.0,8,Vector3.ZERO,0.10,0.24,0.4,0.9,fm,Vector2(1,1)); flame.process_material.inherit_velocity_ratio=1.0
+## Moving a car to another world's render layer. Godot never unlinks a mesh from a light if either one's layer changes while
+## they touch, and crashes later when that light is freed. Hiding first makes it unlink properly; keep this order.
 func set_bit(b:int):
-	bit=b; for n in find_children("*","GeometryInstance3D",true,false): n.layers=b
+	var vis_=visible; visible=false
+	bit=b
+	for n in find_children("*","GeometryInstance3D",true,false): n.layers=b
 	for l in heads: l.layers=b; l.light_cull_mask=b; l.shadow_caster_mask=b
 	if brakeL: brakeL.layers=b; brakeL.light_cull_mask=b
 	for p in [smoke,spray,sparks,flame]: if p: p.layers=b
+	visible=vis_
 func sync(c:RCar,x:Transform3D,night:float,wet:float,light:Color,near:bool):
 	transform=x; var rb=Basis(Vector3.RIGHT,c.pitch)*Basis(Vector3.BACK,-c.roll); body.transform=Transform3D(rb,Vector3(0,c.heave+randf_range(-1,1)*0.006*c.bump*clampf(c.speed*0.05,0,1),0))
 	for i in 4:

@@ -2,7 +2,7 @@ class_name UI extends Control
 ## menus: keyboard, mouse and controller all work everywhere
 var g; var page:="main"; var sel:=0; var stack:=[]; var rects:=[]; var xb:Font; var xm:Font; var cb:Font; var cm:Font; var rep:=0.0; var held:=""; var an:=0.0; var ca:=Color(0.1,0.7,1); var showing:=true; var res:=[]; var prog:=0.0; var loadt:=""; var loads:=""; var tip:=""; var lastm:=Vector2.ZERO; var edges:={}
 const MODES=[["race","RACE THE COMPUTER","Grid start against up to seven rivals. Every lap opens onto a new destination."],["solo","SINGLE PLAYER TOUR","Just you, the car and the clock. A clean run through every destination."],["duo","TWO PLAYERS","Split-screen, head to head. Add computer rivals if you like."],["trial","TIME TRIAL","Chase your own ghost. Best laps are saved per destination and car."],["practice","PRACTICE","Unlimited laps with a racing-line guide. Change nothing, learn everything."]]
-const WX=[["dry","DRY"],["overcast","OVERCAST"],["wet","WET"],["changeable","CHANGEABLE"]]; const TM=[["sunrise","SUNRISE",6.55],["day","DAY",13.0],["sunset","SUNSET",18.15],["night","NIGHT",23.0],["cycle","FULL DAY CYCLE",5.9]]; const DF=[["ROOKIE",0.80],["PRO",0.88],["ELITE",0.95],["LEGEND",1.0]]; const AS=["OFF","SPORT","FULL"]; const QN=["PERFORMANCE","BALANCED","HIGH","ULTRA"]
+const WX=[["dry","DRY"],["overcast","OVERCAST"],["wet","WET"],["changeable","CHANGEABLE"]]; const TM=[["sunrise","SUNRISE",6.55],["day","DAY",13.0],["sunset","SUNSET",18.15],["night","NIGHT",23.0],["cycle","FULL DAY CYCLE",5.9]]; const DF=[["ROOKIE",0.80],["PRO",0.88],["ELITE",0.95],["LEGEND",1.0]]; const HL=["OFF","STANDARD","RELAXED"]; const AS=["OFF","SPORT","FULL"]; const QN=["PERFORMANCE","BALANCED","HIGH","ULTRA"]
 func _init(): xb=load("res://assets/fonts/x800.woff2"); xm=load("res://assets/fonts/x700.woff2"); cb=load("res://assets/fonts/c700.woff2"); cm=load("res://assets/fonts/c500.woff2"); set_anchors_preset(PRESET_FULL_RECT); mouse_filter=MOUSE_FILTER_IGNORE
 func go(p:String,push:=true): 
 	if push: stack.append([page,sel])
@@ -31,7 +31,7 @@ func items()->Array:
 			o.append({"t":"WEATHER","v":func(): return WX[idx(WX,s.wx)][1],"d":func(d): s.wx=WX[cyc(idx(WX,s.wx),d,4)][0]; g.preview_sky(),"tip":"Changeable: clouds build, the rain arrives, puddles form and a line dries out again while you race."})
 			o.append({"t":"TIME OF DAY","v":func(): return TM[idx(TM,s.time)][1],"d":func(d): s.time=TM[cyc(idx(TM,s.time),d,5)][0]; g.preview_sky(),"tip":"Full Day Cycle runs from dawn, through noon and dusk, into the night during the race."})
 			if s.mode=="race" or two: o.append({"t":"RIVALS","v":func(): return str(s.rivals) if s.rivals>0 else "NONE","d":func(d): s.rivals=clampi(s.rivals+d,0 if two else 1,6 if two else 7)}); o.append({"t":"DIFFICULTY","v":func(): return DF[s.diff][0],"d":func(d): s.diff=clampi(s.diff+d,0,3)})
-			o.append({"t":"DRIVING ASSISTS","v":func(): return AS[s.assist],"d":func(d): s.assist=clampi(s.assist+d,0,2),"tip":"Stability and traction control. Off lets the car slide and spin its wheels."}); o.append({"t":"RACING LINE","v":func(): return "ON" if s.guide else "OFF","d":func(_d): s.guide=not s.guide,"tip":"Green is flat out, yellow lift, red brake."})
+			o.append({"t":"DRIVING ASSISTS","v":func(): return AS[s.assist],"d":func(d): s.assist=clampi(s.assist+d,0,2),"tip":"Stability and traction control. Off lets the car slide and spin its wheels."}); o.append(_help()); o.append({"t":"RACING LINE","v":func(): return "ON" if s.guide else "OFF","d":func(_d): s.guide=not s.guide,"tip":"Green is flat out, yellow lift, red brake."})
 			o.append({"t":"START  ›","big":true,"go":func(): g.start_race()}); o.append({"t":"BACK","go":func(): back()})
 		"garage1","garage2":
 			var n="1" if page=="garage1" else "2"
@@ -40,10 +40,14 @@ func items()->Array:
 			o.append({"t":"GRAPHICS","v":func(): return QN[c.quality],"d":func(d): c.quality=clampi(c.quality+d,0,3); g.apply_cfg(true),"tip":"Balanced suits a MacBook Air. High and Ultra are for a cool, plugged-in Mac or a smaller window."}); o.append({"t":"RESOLUTION","v":func(): return "AUTOMATIC" if c.dyn else "%d %%"%int(c.scale*100),"d":func(d): _scale(d),"tip":"Automatic adjusts 3D resolution on the fly to hold a smooth frame rate."}); o.append({"t":"DISPLAY","v":func(): return "FULL SCREEN" if c.full else "WINDOW","d":func(_d): c.full=not c.full; g.apply_cfg()}); o.append({"t":"MOTION BLUR","v":func(): return "ON" if c.blur else "OFF","d":func(_d): c.blur=not c.blur; g.apply_cfg()}); o.append({"t":"CAMERA SHAKE","v":func(): return "ON" if c.shake else "OFF","d":func(_d): c.shake=not c.shake})
 			for x in [["MUSIC","vm"],["EFFECTS","vs"],["ENGINES","ve"]]: o.append({"t":x[0],"v":func(): return "%d"%roundi(c[x[1]]*10),"d":func(d): c[x[1]]=clampf(c[x[1]]+d*0.1,0,1); g.apply_cfg()})
 			o.append({"t":"STEERING INPUT","v":func(): return "KEYBOARD" if c.input=="kb" else "MOUSE","d":func(_d): c.input="mouse" if c.input=="kb" else "kb","tip":"Mouse: move to steer, left button throttle, right button brake, wheel to shift. A controller always works too."}); o.append({"t":"SPEED UNITS","v":func(): return "KM/H" if c.kmh else "MPH","d":func(_d): c.kmh=not c.kmh}); o.append({"t":"FRAME COUNTER","v":func(): return "ON" if c.fps else "OFF","d":func(_d): c.fps=not c.fps}); o.append({"t":"BACK","go":func(): g.save(); back()})
-		"controls": o.append({"t":"BACK","go":func(): back()})
-		"pause": o.append({"t":"RESUME","go":func(): g.pause(false)}); o.append({"t":"RESTART","go":func(): g.pause(false); g.start_race()}); o.append({"t":"OPTIONS","go":func(): go("options")}); o.append({"t":"CONTROLS","go":func(): go("controls")}); o.append({"t":"LEAVE RACE","go":func(): g.pause(false); g.to_menu()})
+		"controls": o.append({"t":"STEERING CHECK","v":func(): return _stick(),"tip":"What the game reads from your stick right now. Let go of it: a few percent either way is normal, and the game re-centres it on every starting grid."}); o.append({"t":"BACK","go":func(): back()})
+		"pause": o.append({"t":"RESUME","go":func(): g.pause(false)}); o.append({"t":"RESTART","go":func(): g.pause(false); g.start_race()}); o.append(_help()); o.append({"t":"OPTIONS","go":func(): go("options")}); o.append({"t":"CONTROLS","go":func(): go("controls")}); o.append({"t":"LEAVE RACE","go":func(): g.pause(false); g.to_menu()})
 		"results": o.append({"t":"RACE AGAIN","go":func(): g.start_race()}); o.append({"t":"CHANGE SETUP","go":func(): g.to_menu(true)}); o.append({"t":"MAIN MENU","go":func(): g.to_menu()})
 	return o
+func _stick()->String:
+	var p=Input.get_connected_joypads(); if p.is_empty(): return "NO CONTROLLER"
+	var x=Input.get_joy_axis(p[0],JOY_AXIS_LEFT_X); return "CENTRED" if absf(x)<0.02 else ("LEFT %d %%" if x<0 else "RIGHT %d %%")%int(absf(x)*100)
+func _help()->Dictionary: return {"t":"CORNERING HELP","v":func(): return HL[g.set_.help],"d":func(d): g.set_help(d),"tip":["Off: the raw car. Brake in a straight line, turn, then power out.","Standard: brakes and power leave grip for steering, with a lighter safety net.","Relaxed: more grip in corners, and lifting or braking always slows you enough to make the turn."][g.set_.help]}
 func _scale(d:int):
 	var c=g.cfg
 	if c.dyn: c.dyn=false; c.scale=1.0 if d<0 else 0.5
@@ -102,7 +106,7 @@ func _draw():
 	else: txt(Vector2(x,y+56),{"setup":MODES[idx(MODES,g.set_.mode)][1],"garage1":"GARAGE","garage2":"GARAGE · PLAYER 2","options":"OPTIONS","controls":"CONTROLS","pause":"PAUSED","results":"RESULTS"}[page],xb,88,W); draw_rect(Rect2(x+2,y+74,90,5),ca); y+=112
 	if page=="controls": _controls(x,y); y=S.y-130
 	if page=="results": y=_results(x,y)+26
-	var it=items(); sel=clampi(sel,0,maxi(it.size()-1,0)); rects=[]; var H=48.0 if it.size()>11 else (54.0 if page!="main" else 60.0); var wid=640.0
+	var it=items(); sel=clampi(sel,0,maxi(it.size()-1,0)); rects=[]; var H=44.0 if it.size()>13 else 48.0 if it.size()>11 else (54.0 if page!="main" else 60.0); var wid=640.0
 	for i in it.size():
 		var q=it[i]; var on=i==sel; var r=Rect2(x-16,y,wid,H-6); rects.append(r); if q.get("big",false) and not on: draw_rect(Rect2(r.position,Vector2(260,r.size.y)),Color(ca,0.22))
 		if on: draw_rect(Rect2(r.position,Vector2(r.size.x if q.has("v") else 420.0,r.size.y)),Color(ca,0.92 if q.get("big",false) else 0.20)); draw_rect(Rect2(r.position,Vector2(5,r.size.y)),ca)

@@ -11,6 +11,8 @@ var gear:=1; var rpm:=900.0; var shift_t:=0.0; var hold:=0.0; var cut:=0.0; var 
 var speed:=0.0; var vx:=0.0; var vlat:=0.0; var ax:=0.0; var ay:=0.0; var delta:=0.0; var ws:=[0.0,0.0,0.0,0.0]; var spin:=[0.0,0.0,0.0,0.0]; var slip:=[0.0,0.0,0.0,0.0]; var surf:=[0,0,0,0]; var load:=[0.0,0.0,0.0,0.0]; var roll_a:=[0.0,0.0,0.0,0.0]
 var pitch:=0.0; var roll:=0.0; var pv:=0.0; var rv:=0.0; var heave:=0.0; var hvv:=0.0; var bump:=0.0
 var hit:=0.0; var hit_side:=0.0; var scrape:=0.0; var wet:=0.0; var puddle:=0.0; var damage:=0.0; var mu_mul:=1.0; var pow_mul:=1.0; var draft:=0.0
+# cornering help, 0 (off) .. 1 (relaxed). Only ever set on human cars. guard = safe corner speed along the track
+var help:=0.0; var guard:=PackedFloat32Array(); var guardw:=PackedFloat32Array(); var saving:=0.0
 var wb:float; var a:float; var b:float; var iz:float; var ratios:=[]; var cda:float; var m:float; var red:float; var grip:float; var vtop:float
 var lap_time:=0.0; var laps:=[]; var finished:=false; var finish_time:=0.0; var wrong:=0.0; var valid:=true; var ai=null; var offroad:=0.0; var dist_done:=0.0
 signal lap_done(car)
@@ -64,9 +66,13 @@ func tick(dt:float):
 			else: throttle=brk; brake=thr
 		elif brk>0.3 and vx<0.6 and thr<0.1: gear=-1; throttle=brk; brake=0.0
 	elif gear<0: throttle=thr; brake=brk
+	var turn=clampf(steer,-1,1); var mum=mu_mul*(1.0+0.20*help)
+	if help>0.0 and gear>0 and not locked:
+		var hp=_helper(turn,throttle,brake); turn=hp.x; throttle=hp.y; brake=hp.z
+	else: saving=0.0
 	var ratio=_gearbox(dt,throttle)
 	# steering: speed-sensitive lock plus counter-steer help
-	var mu0=grip*mu_mul*lerpf(1.0,0.74,wet); var dmax=clampf(atan(wb*mu0*G*1.15/maxf(v2,1.0))+0.105,0.0,0.60); var beta=atan2(vlat,maxf(absf(vx),4.0)) if vx>2.0 else 0.0; var tgt=-steer*dmax-clampf(beta,-0.6,0.6)*(0.35+0.40*assist)*clampf(speed/12.0,0,1); tgt=clampf(tgt,-0.62,0.62); delta+=clampf(tgt-delta,-dt*4.5,dt*4.5) # +delta = left
+	var mu0=grip*mum*lerpf(1.0,lerpf(0.74,0.82,help),wet); var dmax=clampf(atan(wb*mu0*G*1.15/maxf(v2,1.0))+0.105,0.0,0.60); var beta=atan2(vlat,maxf(absf(vx),4.0)) if vx>2.0 else 0.0; var tgt=-turn*dmax-clampf(beta,-0.6,0.6)*(0.35+0.40*assist)*clampf(speed/12.0,0,1); tgt=clampf(tgt,-0.62,0.62); delta+=clampf(tgt-delta,-dt*4.5,dt*4.5) # +delta = left
 	# loads
 	var q=0.6*v2; var df=q*sp.cla*(1.0-0.25*draft); var gn=clampf((ground-pos.y)*60000.0/m*1.0,0.0,0.0); var N0=m*G; var vert=1.0; if air>0.02: vert=0.0
 	vert*=1.0+clampf(hvv*0.12,-0.55,0.6); var Nf=(N0*sp.fbal*vert+df*0.44)-m*ax*0.42/wb*1.0; var Nr=(N0*(1.0-sp.fbal)*vert+df*0.56)+m*ax*0.42/wb; var tl=m*ay*0.42/sp.tf; Nf=maxf(Nf,0.0); Nr=maxf(Nr,0.0)
@@ -80,18 +86,20 @@ func tick(dt:float):
 	var Fd=eng*ratio*0.90/rr; if limiter and throttle>0.2 and rpm>=red: Fd*=0.15
 	var hw=world.wd[idx]*0.5; var FX=0.0; var FY=0.0; var MZ=0.0; var cd=cos(delta); var sd=sin(delta); var fxw=0.0; bump=0.0; offroad=0.0; var side=[-1.0,1.0,-1.0,1.0]; var rT=world.T[idx]; var ca=fwd.x*rT.x+fwd.z*rT.z; var sa=right.x*world.R[idx].x+right.z*world.R[idx].z; var fr=fwd.x*world.R[idx].x+fwd.z*world.R[idx].z
 	for i in 4:
-		var front=i<2; var xo=a if front else -b; var yo=side[i]*(sp.tf if front else sp.tr)*0.5; var wl=lat+xo*fr+yo*sa; var aw=absf(wl); var mu=grip*mu_mul; var drag=0.012; var sf=0
+		var front=i<2; var xo=a if front else -b; var yo=side[i]*(sp.tf if front else sp.tr)*0.5; var wl=lat+xo*fr+yo*sa; var aw=absf(wl); var mu=grip*mum; var drag=0.012; var sf=0
 		if aw>hw+1.0:
 			sf=2; offroad+=0.25
 			if world.id=="tokyo": mu*=0.94*lerpf(1.0,0.72,wet)
-			else: mu*=lerpf(0.60,0.46,wet); drag=0.085; bump+=0.25
+			else: mu*=lerpf(lerpf(0.60,0.46,wet),lerpf(0.90,0.78,wet),help); drag=0.085; bump+=0.25
 		elif aw>hw-0.1: sf=1; mu*=lerpf(0.97,0.66,wet); bump+=0.18
-		else: mu*=lerpf(1.0,0.76,wet)-0.10*puddle*clampf((speed-32.0)/35.0,0,1)
+		else: mu*=lerpf(1.0,lerpf(0.76,0.84,help),wet)-0.10*puddle*clampf((speed-32.0)/35.0,0,1)
 		surf[i]=sf; var N=load[i]; mu*=1.0-0.06*clampf(N/(m*G*0.25)-1.0,-0.5,2.0); var lim=mu*N
 		var wvx=vx-yr*0.0+(-yr*yo)*-1.0*-1.0; wvx=vx+yr*yo; var wvy=vlat-yr*xo # yr + = left (ccw from above)
 		if front: var t=wvx*cd-wvy*sd; wvy=wvy*cd+wvx*sd; wvx=t
 		var al=atan2(wvy,maxf(absf(wvx),2.5)); var share=(sp.drive if front else 1.0-sp.drive)*0.5; var fx=Fd*share; var bf=brake*mu0*1.12*(m*G+df)*(0.60 if front else 0.40)*0.5
+		if help>0.0: bf=minf(bf,lim*lerpf(0.96,0.52,smoothstep(0.08,0.75,absf(turn))*minf(help*1.6,1.0))) # ABS that always leaves grip for steering
 		if hand>0.0 and not front: bf+=hand*N*1.4
+		if help>0.0: fx=clampf(fx,-9e9,lim*lerpf(0.95,0.50,smoothstep(0.15,0.85,absf(turn))*help)) # power is fed in so it never pushes the car wide
 		var dem=fx-signf(wvx)*minf(bf,absf(wvx)*m*0.25/dt)-wvx*0.0-signf(wvx)*drag*N*clampf(absf(wvx),0,1); var spn=0.0
 		if absf(dem)>lim*0.97:
 			var ex=(absf(dem)-lim*0.97)/maxf(lim,1.0); var tc=assist if (fx!=0.0 and absf(fx)>bf) else 0.85
@@ -109,7 +117,11 @@ func tick(dt:float):
 	# aero drag, gravity along slope
 	var D=0.6*cda*(1.0-0.30*draft)*speed; FX-=D*vx; FY-=D*vlat*1.4; var gf=grade*ca+bankv*fr; var gl=grade*(right.x*rT.x+right.z*rT.z)+bankv*sa; FX-=m*G*gf*vert; FY-=m*G*gl*vert
 	if assist>0.0 and speed>6.0 and vx>0: # stability control
-		var rt=clampf(vx*delta/(wb*(1.0+v2*0.0011)),-mu0*G/maxf(speed,1.0),mu0*G/maxf(speed,1.0)); MZ+=(rt-yr)*iz*3.6*assist
+		var rt=clampf(vx*delta/(wb*(1.0+v2*0.0011)),-mu0*G/maxf(speed,1.0),mu0*G/maxf(speed,1.0))
+		if help>0.0 and hand<0.3: # hold the slide angle: full steering means full cornering, not a spin
+			rt=clampf(rt,-0.93*mu0*G/speed,0.93*mu0*G/speed); var bs=atan2(vlat,vx)
+			if bs*rt>0.0: rt*=1.0-0.85*help*smoothstep(0.045,0.13,absf(bs))
+		MZ+=(rt-yr)*iz*3.6*assist
 	MZ-=yr*iz*0.5
 	var nax=FX/m; var nay=FY/m; ax=lerpf(ax,nax,1.0-exp(-dt*14.0)); ay=lerpf(ay,nay,1.0-exp(-dt*14.0)); vel+=(fwd*nax+right*nay)*dt; yr+=MZ/iz*dt; yr=clampf(yr,-4.5,4.5); yaw=wrapf(yaw+yr*dt,-PI,PI)
 	if (brake>0.5 or locked) and speed<0.4 and throttle<0.05: vel=Vector3.ZERO; yr=0
@@ -119,6 +131,23 @@ func tick(dt:float):
 	# body motion
 	var pt=clampf(-ax*0.0026-grade*0.0,-0.045,0.045); var rt2=clampf(ay*0.0030,-0.05,0.05); pv+=((pt-pitch)*160.0-pv*17.0)*dt; pitch+=pv*dt; rv+=((rt2-roll)*150.0-rv*16.0)*dt; roll+=rv*dt
 	if lapdist>=world.length: lap_done.emit(self)
+## Cornering help. Returns (steer, throttle, brake). It never takes a line for you: it aims where you already are on the road.
+func _helper(st:float,th:float,br:float)->Vector3:
+	var w=world; var n=w.n; saving=0.0
+	if vx<6.0: return Vector3(st,th,br)
+	# where the road goes from here, keeping your own position across it
+	var i2=(idx+int((5.0+speed*0.34)/w.step))%n; var hw=w.wd[idx]*0.5-1.1; var aim=w.P[i2]+w.R[i2]*clampf(lat,-hw,hw)-pos; var x=aim.x*right.x+aim.z*right.z; var z=aim.x*fwd.x+aim.z*fwd.z
+	var ps=clampf(atan(2.0*wb*x/maxf(x*x+z*z,1.0))*(1.0+speed*speed*0.0009)/maxf(atan(wb*grip*G*1.15/(speed*speed))+0.105,0.02),-1,1)
+	var R=w.R[idx]; var vl=vel.x*R.x+vel.z*R.z; var room=(hw-lat) if vl>0.0 else (hw+lat); var danger=smoothstep(1.1,0.25,room/maxf(absf(vl),0.05)) if room>0.0 else 1.0
+	if absf(vl)<0.4 and room>0.0: danger=0.0
+	var k=(0.62 if danger>0.0 and signf(ps)==-signf(vl) else 0.0)*danger; k=maxf(k,0.22 if st*ps>=-0.02 else 0.05)
+	if hand<0.3: st=lerpf(st,ps,k*help)
+	# too fast for the corner: lifting or braking always brings enough brake; on full throttle it only trims
+	if guard.size()==n:
+		var gk=(idx+int((speed*0.16+3.0)/w.step))%n; var vs=(lerpf(guard[gk],guardw[gk],clampf(wet*1.15,0,1)) if guardw.size()==n else guard[gk])*lerpf(1.10,1.03,help); var over=(speed-vs)/maxf(vs*0.09,1.0)
+		if over>0.0:
+			var f=clampf(over,0,1)*help; saving=f; th*=1.0-f*(0.85 if th>0.5 else 1.0); br=maxf(br,f*(0.55 if thr>0.5 and brk<0.05 else 1.0))
+	return Vector3(st,th,br)
 func vertical(dt:float):
 	var gv=vel.x*world.T[idx].x+vel.z*world.T[idx].z; gv=gv*grade+(vel.x*world.R[idx].x+vel.z*world.R[idx].z)*bankv
 	if air<=0.0:
@@ -137,10 +166,10 @@ func barrier(dt:float):
 		if pen>0.0:
 			var n=R*-sd; pos+=n*pen; lat-=sd*pen; var vn=vel.x*n.x+vel.z*n.z
 			if vn<0.0:
-				var imp=-vn; vel+=n*imp*(1.0+0.22); var vt=vel.x*T.x+vel.z*T.z; var fd=minf(absf(vt),imp*0.35+dt*5.0); vel-=T*signf(vt)*fd
+				var imp=-vn; vel+=n*imp*(1.0+lerpf(0.22,0.05,help)); var vt=vel.x*T.x+vel.z*T.z; var fd=minf(absf(vt),(imp*0.35+dt*5.0)*(1.0-0.65*help)); vel-=T*signf(vt)*fd
 				hit_side=sd*signf(rr); if imp>1.2: hit=maxf(hit,clampf(imp*0.09,0,1.0)); damage+=imp*0.01
 				# nose is turned back along the wall
-				var tang=signf(vt)*(T.x*right.x+T.z*right.z); yr+=clampf(-tang*imp*0.35,-1.6,1.6); yr*=0.86
+				var tang=signf(vt)*(T.x*right.x+T.z*right.z); yr+=clampf(-tang*imp*0.35,-1.6,1.6)*(1.0-0.6*help); yr*=0.86
 			scrape=clampf(speed/30.0,0,1)
 ## rigid move through the world gate
 func warp(to:RaceWorld):

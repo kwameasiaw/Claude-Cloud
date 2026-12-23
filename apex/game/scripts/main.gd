@@ -1,7 +1,7 @@
 extends Node3D
 ## APEX World Tour: modes, race control, world gates, split screen
 var cfg:={"quality":1,"dyn":true,"scale":0.7,"full":true,"blur":true,"shake":true,"vm":0.6,"vs":0.9,"ve":0.8,"input":"kb","kmh":true,"fps":false}
-var set_:={"mode":"race","car1":0,"paint1":0,"auto1":true,"car2":3,"paint2":0,"auto2":true,"dest":0,"tour":false,"laps":3,"wx":"dry","time":"sunset","rivals":5,"diff":1,"assist":2,"guide":false}
+var set_:={"mode":"race","car1":0,"paint1":0,"auto1":true,"car2":3,"paint2":0,"auto2":true,"dest":0,"tour":false,"laps":3,"wx":"dry","time":"sunset","rivals":5,"diff":1,"assist":2,"guide":true,"help":2}
 var best:={}; var worlds:={}; var tracks:={}; var atmos:Atmos; var snd:Snd; var ui:UI; var state:="boot"; var cars:=[]; var vis:=[]; var views:=[]; var huds:=[]; var inps:=[]; var laps:=3; var route:=[]; var show_pos:=true; var clock:=0.0; var count:=0.0; var lastc:=9; var paused:=false; var shown:=1; var layer:CanvasLayer; var hold:CanvasLayer; var boxes:=[]; var mcam:Camera3D; var mcar:CarVis; var mt:=0.0; var ghost:CarVis; var gdata:={}; var grec:=[]; var fpsl:Label; var X0:=[]; var X1:=[]; var skid:={}; var skn:={}; var probe:ReflectionProbe; var acc:=0.0; var accn:=0; var cap:=1.0; var stable:=0.0; var auto:={}; var posts:=[]; var endt:=0.0; var built_q:=-1; var busy:=false; var seq:=0
 const NAMES=["ROSSI","TANAKA","MÜLLER","SILVA","NOVAK","DUBOIS","HARGREAVES"]
 func _ready():
@@ -22,6 +22,7 @@ func _load():
 	var f=ConfigFile.new(); if f.load("user://apex.cfg")!=OK: return
 	for k in cfg: cfg[k]=f.get_value("cfg",k,cfg[k])
 	for k in set_: set_[k]=f.get_value("set",k,set_[k])
+	if not f.has_section_key("set","help"): set_.guide=true # first run after the 1.1 update: show the racing line
 	best=f.get_value("best","laps",{})
 func save(): 
 	if auto.has("nosave"): return
@@ -126,6 +127,11 @@ func _clear():
 	if mcar: mcar.queue_free(); mcar=null
 	snd.clear(); atmos.split=false; get_viewport().disable_3d=false
 	for k in skid: skid[k].visible_instance_count=0; skn[k]=0
+const HELP=[0.0,0.75,1.0]
+func set_help(d:int):
+	set_.help=clampi(set_.help+d,0,2)
+	for c in cars:
+		if c.human>=0 and not c.finished: c.help=HELP[set_.help]; Driver.guards(c)
 func start_race():
 	seq+=1; var my=seq; _clear(); save(); var s=set_; var two=s.mode=="duo"; laps=s.laps if s.mode in ["race","solo","duo"] else 999; route=[]
 	for i in (6 if touring() else 1): route.append(D.WORLDS[(s.dest+i)%6])
@@ -139,8 +145,8 @@ func start_race():
 	for i in N:
 		var h=i-riv; var c=RCar.new(); var pl=h>=0; var ck=D.CARS[s.car1 if h==0 else (s.car2 if h==1 else picks[i])]; c.setup(ck,w0); c.human=h if pl else -1; c.name=("PLAYER %d"%(h+1) if two else "YOU") if pl else NAMES[i]; c.place(w0.length-13.0-i*8.2,-2.7 if i%2==0 else 2.7); c.lapdist=c.s-w0.length; c.total=c.lapdist; c.lap_done.connect(_lap); cars.append(c)
 		var v=CarVis.make(ck,(s.paint1 if h==0 else s.paint2) if pl else 1+(i*5+3)%(D.PAINTS.size()-1),w0.bit,pl); add_child(v); vis.append(v); X0.resize(N); X1.resize(N); X0[i]=c.xform(); X1[i]=X0[i]
-		if not pl: Driver.new(c,UI.DF[s.diff][1]*(1.0+0.012*(riv-i)-0.02)).balance(D.CARS[s.car1])
-		else: c.auto=s.auto1 if h==0 else s.auto2; c.assist=[0.0,0.55,1.0][s.assist]
+		if not pl: Driver.new(c,UI.DF[s.diff][1]*(1.0+0.012*(riv-i)-0.02)).balance(D.CARS[s.car1]); c.grip*=1.0+HELP[s.help]*[0.0,0.04,0.09,0.13][s.diff] # rivals keep pace with a helped player
+		else: c.auto=s.auto1 if h==0 else s.auto2; c.assist=[0.0,0.55,1.0][s.assist]; c.help=HELP[s.help]
 		snd.add_car(c,pl,i)
 		if auto.has("skip"): c.place(w0.length-float(auto.skip)-i*8.2,-2.7 if i%2==0 else 2.7); c.lapdist=c.s; c.vel=c.fwd*55.0; X0[i]=c.xform(); X1[i]=X0[i]
 	var pads=Input.get_connected_joypads()
@@ -160,13 +166,18 @@ func start_race():
 		if two: hd.set_anchors_preset(Control.PRESET_TOP_LEFT); hd.position=Vector2(0,h*ui.size.y*0.5); hd.size=Vector2(ui.size.x,ui.size.y*0.5-1); hd.clip_contents=true
 	if two: get_viewport().disable_3d=true
 	if s.mode=="trial": _load_ghost()
+	for h in hn: # corner speeds for every destination are worked out now, so the gates stay smooth
+		var c=cars[riv+h]; var w1=c.world
+		for i in route: c.world=worlds[i]; Driver.guards(c)
+		c.world=w1; Driver.guards(c)
 	for i in route:
-		if s.guide: worlds[i].make_guide(Driver.profile(worlds[i],cars[riv],0.84))
+		if s.guide: worlds[i].make_guide(Driver.profile(worlds[i],cars[riv],0.84*(1.0+0.20*cars[riv].help)))
 		elif worlds[i].guide: worlds[i].guide.queue_free(); worlds[i].guide=null
 	_enter()
 	for i in 3: await get_tree().process_frame
 	if my!=seq: return
 	for h in huds: h.title(w0)
+	if not two and cfg.input=="mouse" and DisplayServer.get_name()!="headless": get_viewport().warp_mouse(get_viewport().get_visible_rect().size*0.5) # pointer starts dead centre = straight ahead
 	state="grid"; count=6.4 if not auto.has("fast") else 0.6; lastc=9; clock=0; ui.showing=false; grec=[]; endt=0; acc=0; accn=0
 func _enter():
 	var on={}
@@ -192,11 +203,13 @@ func _lap(c:RCar):
 	c.lap_time=0; c.valid=true
 	if c.lap+1>=laps:
 		c.finished=true; c.finish_time=clock; c.lap+=1; c.lapdist-=c.world.length; c.total+=0.0
-		if h>=0: Driver.new(c,0.80); views[h].fin=0.01; hd.say("FINISH" if not show_pos else ["WINNER","SECOND","THIRD"][pos_of(c)-1] if pos_of(c)<=3 else "P%d"%pos_of(c),"",6.0); snd.play("best",0.8,0.8)
+		if h>=0: c.help=0.0; Driver.new(c,0.80); views[h].fin=0.01; hd.say("FINISH" if not show_pos else ["WINNER","SECOND","THIRD"][pos_of(c)-1] if pos_of(c)<=3 else "P%d"%pos_of(c),"",6.0); snd.play("best",0.8,0.8)
 		return
 	c.lap+=1; var to=world_for(c.lap)
 	if to!=c.world:
-		var A=c.world.at(0,0); var X=to.at(0,0)*A.affine_inverse(); c.warp(to); var i=cars.find(c); X0[i]=X*X0[i]; X1[i]=c.xform(); vis[i].set_bit(worlds[to.id].bit if worlds.has(to.id) else 1)
+		var A=c.world.at(0,0); var X=to.at(0,0)*A.affine_inverse(); c.warp(to); var i=cars.find(c)
+		if h>=0: Driver.guards(c)
+		X0[i]=X*X0[i]; X1[i]=c.xform(); vis[i].set_bit(worlds[to.id].bit if worlds.has(to.id) else 1)
 		if vis[i].smoke: vis[i].smoke.restart(); vis[i].spray.restart()
 		if h>=0: views[h].warp(X); snd.play("gate",0.9); hd.title(to); inps[h].rumble(0.4,0.8,0.35); _enter.call_deferred()
 	else:
@@ -217,7 +230,7 @@ func _phys(dt):
 	for i in cars.size():
 		var c:RCar=cars[i]; c.wet=atmos.wet; c.puddle=atmos.puddle
 		if c.human>=0 and not c.finished:
-			var inp=inps[c.human]; var o=inp.poll(dt,c.speed)
+			var inp=inps[c.human]; var o=inp.poll(dt,c.speed,state=="grid")
 			if auto.has("ai"): (c.ai if c.ai else Driver.new(c,0.97)).think(dt,cars,atmos.wet)
 			else: c.thr=o.thr; c.brk=o.brk; c.steer=o.steer; c.hand=o.hand
 			if auto.has("ai"): c.auto=true

@@ -39,4 +39,6 @@ func think(dt:float,cars:Array,wet:float):
 	else: stuck=0.0
 	if stuck>2.0: rev=1.6; stuck=0.0
 	if rev>0.0: rev-=dt; c.thr=0.0; c.brk=1.0; c.steer=-c.steer
+## safe corner speeds for a human car with cornering help (dry, wet)
+static func guards(c:RCar): c.guard=profile(c.world,c,0.84*(1.0+0.20*c.help)); c.guardw=profile(c.world,c,0.62*(1.0+0.20*c.help))
 static func line(w:RaceWorld,i:int)->float: return w.ln[i]

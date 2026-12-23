@@ -28,6 +28,8 @@ func _draw():
 	if hot and not c.auto and int(v.t*12)%2==0: draw_arc(o,R*1.10,0,TAU,64,Color(1,0.15,0.1,0.8),5*k,true)
 	# pedals
 	for i in 2: var h=70.0*k; var q=o+Vector2(-R*1.22-(1-i)*14*k,R*0.30); var val=c.thr if i==1 else c.brk; draw_rect(Rect2(q-Vector2(0,h),Vector2(8*k,h)),Color(1,1,1,0.12)); draw_rect(Rect2(q-Vector2(0,h*val),Vector2(8*k,h*val)),Color(0.2,1,0.45) if i==1 else Color(1,0.2,0.15))
+	if c.saving>0.12: txt(o+Vector2(-R*1.22-10*k,R*0.30+24*k),"HELP",cb,int(15*k),Color(1,0.75,0.2,clampf(c.saving*2.0,0,1)),1)
+	_corner(c,S,k,W)
 	# --- position / lap
 	var x0=44*k; var y0=40*k
 	if g.show_pos: txt(Vector2(x0,y0+76*k),str(g.pos_of(c)),xb,int(104*k),W,0); var w1=xb.get_string_size(str(g.pos_of(c)),HORIZONTAL_ALIGNMENT_LEFT,-1,int(104*k)).x; txt(Vector2(x0+w1+8*k,y0+76*k),"/%d"%g.cars.size(),xm,int(44*k),D2,0); x0+=w1+92*k; draw_line(Vector2(x0-22*k,y0+4*k),Vector2(x0-22*k,y0+78*k),Color(1,1,1,0.3),2)
@@ -49,6 +51,23 @@ func _draw():
 	if mt>0: var a=clampf(mt*2,0,1); txt(Vector2(S.x*0.5,S.y*0.27),msg,xb,int(60*k),Color(1,1,1,a),1); txt(Vector2(S.x*0.5,S.y*0.27+34*k),sub,cb,int(25*k),Color(ca.lerp(W,0.4),a),1)
 	if bigt>0: var a=clampf(bigt*2.2,0,1); var z=1.0+0.35*clampf(1-bigt,0,1); txt(Vector2(S.x*0.5,S.y*0.42+60*k),big,xb,int(230*k*z),Color(ca.lerp(W,0.6),a),1)
 	_card(S,k)
+## corner board: which way, how tight, and red when you are carrying too much speed for it
+var _ca:=0.0; var _cd:=0.0; var _ct:=0; var _co:=0.0
+func _corner(c:RCar,S:Vector2,k:float,W:Color):
+	if c.help<=0.0 or c.guard.size()!=c.world.n: return
+	var w=c.world; var n=w.n; var reach=minf(40.0+c.speed*3.2,260.0); var best=0.0; var at_=0.0
+	for q in range(int(6.0/w.step),int(reach/w.step),4):
+		var kk=w.kl[(c.idx+q)%n]
+		if absf(kk)>0.0045:
+			if absf(kk)>absf(best): best=kk; at_=q*w.step
+			elif absf(best)>0.0 and absf(kk)<absf(best)*0.8: break
+		elif best!=0.0: break
+	_ca=move_toward(_ca,1.0 if best!=0.0 else 0.0,get_process_delta_time()*5.0)
+	if best!=0.0: _cd=signf(best); _ct=1+int(absf(best)>0.0075)+int(absf(best)>0.0115); var gi=(c.idx+int(at_/w.step))%n; var vs=lerpf(c.guard[gi],c.guardw[gi],clampf(c.wet*1.15,0,1)); var need=sqrt(vs*vs+2.0*9.0*maxf(at_-8.0,0.0)); _co=lerpf(_co,clampf((c.speed/maxf(need,1.0)-0.92)/0.12,0,1),0.2)
+	if _ca<=0.02: return
+	var col=ca.lerp(W,0.55).lerp(Color(1,0.18,0.10),_co); col.a=_ca*0.95; var p=Vector2(S.x*0.5,S.y*0.165)
+	for i in _ct: var x=p.x+(i-(_ct-1)*0.5)*34.0*k*_cd; draw_polyline([Vector2(x-9*k*_cd,p.y-20*k),Vector2(x+9*k*_cd,p.y),Vector2(x-9*k*_cd,p.y+20*k)],Color(0,0,0,0.45*_ca),13*k,true); draw_polyline([Vector2(x-9*k*_cd,p.y-20*k),Vector2(x+9*k*_cd,p.y),Vector2(x-9*k*_cd,p.y+20*k)],col,8*k,true)
+	if _co>0.6: txt(Vector2(p.x,p.y+52*k),"BRAKE",xb,int(30*k),col,1)
 func _card(S:Vector2,k:float):
 	if card<=0: return
 	var a=clampf(card*1.3,0,1)*clampf((5.0-card)*3.0,0,1); var y=S.y*0.70; var sl=(1.0-clampf((5.0-card)*2.5,0,1))*80.0; var x=S.x*0.5-sl; var w=xb.get_string_size(ct,HORIZONTAL_ALIGNMENT_LEFT,-1,int(112*k)).x; draw_rect(Rect2(x-w*0.5,y+16*k,w*clampf((5.0-card)*1.4,0,1),4*k),Color(ca,a)); txt(Vector2(x,y),ct,xb,int(112*k),Color(1,1,1,a),1); txt(Vector2(x,y+48*k),cs,cb,int(27*k),Color(1,1,1,a*0.85),1)
