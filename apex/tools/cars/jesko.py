@@ -57,7 +57,7 @@ def build():
     for y in(.16,.34,.52,.70): 
         q=prism(Polygon([(-1.6,.135),(-2.10,.215),(-2.12,.365),(-1.75,.30)]),'y',y-.005,y+.005); C.add_man(q,'carbon'); C.add_man(q.mirror([0,1,0]),'carbon')
     C.pipe((-2.13,.001,.44),.085,.10,'metal',mirror=False)
-    C.patch(Polygon([(-.25,.56),(.25,.56),(.25,.67),(-.25,.67)]),'x',XR,.02,'plate',mirror=False,sink=-.04)
+    C.patch(Polygon([(-.25,.56),(.25,.56),(.25,.67),(-.25,.67)]),'x',XR,.02,'plate',mirror=False,sink=-.08)
     # boomerang rear wing, top mounted
     wy=np.linspace(-.93,.93,41); P,F=wing([(y,-1.86-.10*(1-abs(y)/.93),1.095+.02*(abs(y)/.93)**2,.36,11,.10,-.05) for y in wy]); C.add(P,F,'carbon')
     P,F=wing([(y,-2.10-.10*(1-abs(y)/.93),1.18+.02*(abs(y)/.93)**2,.13,26,.10,-.05) for y in wy]); C.add(P,F,'carbon')

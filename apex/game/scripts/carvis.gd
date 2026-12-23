@@ -39,7 +39,7 @@ static func make(k:String,paint_i:=0,b:=1,player:=true,is_ghost:=false)->CarVis:
 				"rim": m=std("rim",Color(0.52,0.53,0.55),1.0,0.24)
 				"rim2": m=std("rim2",Color(0.035,0.035,0.038),0.8,0.30,{"clearcoat_enabled":true})
 				"disc": m=v.discm
-				"plate": m=std("plate",Color(0.75,0.75,0.72),0.0,0.45)
+				"plate": m=_plate(mi.mesh,i,k)
 				"badge": m=std("badge",Color(0.85,0.70,0.15),0.6,0.3)
 				"bronze": m=std("bronze",Color(0.45,0.30,0.16),1.0,0.32)
 				_: m=std("dark",Color(0.015,0.015,0.016),0.0,0.75)
@@ -62,6 +62,10 @@ static func puff()->Texture2D:
 	for y in 128:
 		for x in 128: var d=Vector2(x-63.5,y-63.5).length()/63.5; var a=clampf(1.0-d,0,1); a=smoothstep(0.0,0.75,a)*clampf(0.62+n.get_noise_2d(x,y)*0.9,0,1); im.set_pixel(x,y,Color(1,1,1,a))
 	im.generate_mipmaps(); shared["puff"]=ImageTexture.create_from_image(im); return shared["puff"]
+static func _plate(mesh:Mesh,i:int,k:String)->Material:
+	var b=AABB(); var vs=mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]; b.position=vs[0]
+	for p in vs: b=b.expand(p)
+	return RaceWorld.smat("plate",{"tex":RaceWorld.tex("tex/plates"),"box":Vector4(b.position.x,b.position.y,b.size.x,b.size.y),"row":float(["huracan","jesko","porsche","f80","chiron"].find(k))})
 func _ps(amount:int,life:float,p:Vector3,ext:Vector3,dir:Vector3,v0:float,v1:float,spread:float,grav:Vector3,s0:float,s1:float,grow:float,al:float,mat:Material,sz:Vector2)->GPUParticles3D:
 	var g=GPUParticles3D.new(); g.amount=amount; g.lifetime=life; g.position=p; g.emitting=false; g.local_coords=false; g.fixed_fps=0; g.interpolate=false; g.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var m=ParticleProcessMaterial.new(); m.emission_shape=ParticleProcessMaterial.EMISSION_SHAPE_BOX; m.emission_box_extents=ext; m.direction=dir; m.spread=spread; m.initial_velocity_min=v0; m.initial_velocity_max=v1; m.gravity=grav; m.scale_min=s0; m.scale_max=s1; m.damping_min=0.6; m.damping_max=1.6; m.angle_min=-180; m.angle_max=180; m.inherit_velocity_ratio=0.35
 	var c=CurveTexture.new(); var cv=Curve.new(); cv.max_value=maxf(grow,1.0); cv.add_point(Vector2(0,1)); cv.add_point(Vector2(1,grow)); c.curve=cv; m.scale_curve=c; var gt=GradientTexture1D.new(); var gr=Gradient.new(); gr.offsets=[0.0,0.12,1.0]; gr.colors=[Color(1,1,1,0),Color(1,1,1,al),Color(1,1,1,0)]; gt.gradient=gr; m.color_ramp=gt; g.process_material=m; var q=QuadMesh.new(); q.size=sz; q.material=mat; g.draw_pass_1=q; g.visibility_aabb=AABB(Vector3(-30,-5,-30),Vector3(60,20,60)); add_child(g); return g

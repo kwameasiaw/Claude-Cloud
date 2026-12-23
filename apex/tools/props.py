@@ -117,12 +117,12 @@ def impostor(name,tex):
         m.use_nodes=True;nt=m.node_tree;nt.nodes.clear();o=nt.nodes.new('ShaderNodeOutputMaterial');d=nt.nodes.new('ShaderNodeBsdfDiffuse');t=nt.nodes.new('ShaderNodeTexImage');t.image=bpy.data.images.load(D+'/../game/assets/tex/'+(tex if m.name.startswith('leaf') else 'bark_a')+'.webp');nt.links.new(t.outputs[0],d.inputs[0])
         if m.name.startswith('leaf'):
             x=nt.nodes.new('ShaderNodeMixShader');tr=nt.nodes.new('ShaderNodeBsdfTransparent');g=nt.nodes.new('ShaderNodeMath');g.operation='GREATER_THAN';g.inputs[1].default_value=.45;tl=nt.nodes.new('ShaderNodeBsdfTranslucent');ad=nt.nodes.new('ShaderNodeMixShader');nt.links.new(t.outputs[0],tl.inputs[0]);nt.links.new(d.outputs[0],ad.inputs[1]);nt.links.new(tl.outputs[0],ad.inputs[2]);nt.links.new(t.outputs[1],g.inputs[0]);nt.links.new(g.outputs[0],x.inputs[0]);nt.links.new(tr.outputs[0],x.inputs[1]);nt.links.new(ad.outputs[0],x.inputs[2]);nt.links.new(x.outputs[0],o.inputs[0])
-        else: nt.links.new(d.outputs[0],o.inputs[0])
+        else: em=nt.nodes.new('ShaderNodeEmission');em.inputs[1].default_value=.62;nt.links.new(t.outputs[0],em.inputs[0]);nt.links.new(em.outputs[0],o.inputs[0]) # trunks: flat bark colour, whatever way the normals face
     w=bpy.data.worlds.new('w');S.world=w;w.use_nodes=True;w.node_tree.nodes['Background'].inputs[0].default_value=(1.5,1.5,1.5,1);sz=max(hh,2*ww)*1.02
     c=bpy.data.cameras.new('c');c.type='ORTHO';c.ortho_scale=sz;co=bpy.data.objects.new('c',c);S.collection.objects.link(co);S.camera=co;co.location=(0,-60,sz/2);co.rotation_euler=(math.pi/2,0,0);c.clip_end=200
     S.render.engine='CYCLES';S.cycles.samples=16;S.cycles.use_denoising=False;S.cycles.transparent_max_bounces=24;S.cycles.max_bounces=3;S.render.film_transparent=True;S.view_settings.view_transform='Standard';S.render.resolution_x=S.render.resolution_y=512;S.render.filepath='/tmp/claude-0/s/091776857020/scratchpad/imp_'+name+'.png';bpy.ops.render.render(write_still=True)
     from PIL import Image,ImageFilter
-    im=Image.open(S.render.filepath).convert('RGBA');a=np.asarray(im).astype(np.float32);al=a[...,3:]/255;b=Image.fromarray((np.dstack([a[...,:3]*al,al*255])).astype(np.uint8)).filter(ImageFilter.GaussianBlur(6));q=np.asarray(b).astype(np.float32);bl=q[...,:3]/np.maximum(q[...,3:]/255,.02)
+    im=Image.open(S.render.filepath).convert('RGBA');a=np.asarray(im).astype(np.float32);a=np.dstack([a[...,:3],np.clip(a[...,3:]*(1.7 if tex=='leaf_palm' else 1),0,255)]);al=a[...,3:]/255;b=Image.fromarray((np.dstack([a[...,:3]*al,al*255])).astype(np.uint8)).filter(ImageFilter.GaussianBlur(6));q=np.asarray(b).astype(np.float32);bl=q[...,:3]/np.maximum(q[...,3:]/255,.02)
     Image.fromarray(np.dstack([np.where(al>.6,a[...,:3],np.clip(bl,0,255)),a[...,3:]]).astype(np.uint8)).save(out+name+'_imp.webp',quality=88,exact=True);return sz
 if __name__=='__main__':
     meta={}

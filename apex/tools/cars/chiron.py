@@ -45,7 +45,7 @@ def build():
     for y in(.18,.40,.62):
         q=prism(Polygon([(-1.6,.135),(-2.10,.215),(-2.12,.365),(-1.75,.30)]),'y',y-.005,y+.005); C.add_man(q,'carbon'); C.add_man(q.mirror([0,1,0]),'carbon')
     for y in(.055,.165): C.pipe((-2.20,y,.42),.046,.10,'metal')
-    C.patch(Polygon([(-.25,.54),(.25,.54),(.25,.65),(-.25,.65)]),'x',XR,.02,'plate',mirror=False,sink=-.045)
+    C.patch(Polygon([(-.25,.54),(.25,.54),(.25,.65),(-.25,.65)]),'x',XR,.02,'plate',mirror=False,sink=-.085)
     P,F=wing([(y,-1.86+.03*(abs(y)/.8)**2,.985-.03*(abs(y)/.82)**4,.34,8,.09,-.03) for y in np.linspace(-.82,.82,35)]); C.add(P,F,'paint2')
     for sg in(1,-1): C.add_man(prism(np.array([(-1.88,.84),(-2.02,.84),(-2.10,.97),(-1.96,.98)]),'y',*((.42,.435) if sg>0 else(-.435,-.42))),'metal')
     for sg in(1,-1):

@@ -204,7 +204,7 @@ func _objects():
 		for i in c: var w=o+i*st; X.append([Vector3(a[w],a[w+1],a[w+2]),a[w+3],a[w+4]]); if st>5: E.append([a[w+5],a[w+6] if st>6 else 0.0,a[w+7] if st>7 else 0.0])
 		if trees.has(kind):
 			var keep=1.0 if q>=0.99 else 0.62+0.38*q; var xf=[]; for i in X.size(): if fposmod(i*0.618,1.0)<=keep: xf.append(Transform3D(Basis(Vector3.UP,X[i][2]).scaled(Vector3.ONE*X[i][1]),X[i][0]-Vector3(0,0.15,0)))
-			var tr=0.45 if kind!="sakura" else 0.7; var lm=smat("foliage",{"tex":tex("tex/"+trees[kind].tex),"trans":tr,"snow":0.0}); mats.append(lm)
+			var tr=0.45 if kind!="sakura" else 0.7; var lm=smat("foliage",{"tex":tex("tex/"+trees[kind].tex),"trans":tr,"snow":0.0,"cov":0.05 if trees[kind].tex=="leaf_palm" else 0.28}); mats.append(lm)
 			var L=lod_meshes("res://assets/props/"+kind+".glb").map(func(m): return with_mats(m,func(nm): return bark if nm=="bark" else lm)); var d0=95.0*q; var d1=230.0*q
 			_multi(L[0],null,xf,[],d0,72.0); _multi(L[1],null,xf,[],d1,72.0,d0,q>0.7); var s=float(trees[kind].size); var qm=QuadMesh.new(); qm.size=Vector2(s,s); qm.center_offset=Vector3(0,s*0.5,0)
 			_multi(qm,smat("impostor",{"tex":tex("props/"+kind+"_imp"),"trans":tr*0.7}),xf,[],2600.0,144.0,d1,false,8.0)
