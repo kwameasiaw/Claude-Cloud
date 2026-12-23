@@ -30,8 +30,8 @@ static func make(k:String,paint_i:=0,b:=1,player:=true,is_ghost:=false)->CarVis:
 				"black": m=std("black",Color(0.012,0.012,0.013),0.0,0.22,{"clearcoat_enabled":true})
 				"dark": m=std("dark",Color(0.015,0.015,0.016),0.0,0.75)
 				"glass": m=v.glassm
-				"lens": m=std("lens",Color(0.8,0.9,1.0,0.16),0.0,0.02,{"transparency":1,"metallic_specular":0.9})
-				"lampin": m=std("lampin",Color(0.55,0.57,0.6),0.9,0.25)
+				"lens": m=std("lens",Color(0.02,0.025,0.03,0.10),0.0,0.015,{"transparency":1,"metallic_specular":0.9})
+				"lampin": m=_lampin(mi.mesh,i,k)
 				"tailglass": m=std("tailglass",Color(0.10,0.004,0.004),0.0,0.05,{"clearcoat_enabled":true})
 				"metal": m=std("metal",Color(0.62,0.62,0.64),1.0,0.28)
 				"accent": m=std("accent",Color(0.75,0.02,0.02),0.1,0.3,{"clearcoat_enabled":true})
@@ -62,6 +62,10 @@ static func puff()->Texture2D:
 	for y in 128:
 		for x in 128: var d=Vector2(x-63.5,y-63.5).length()/63.5; var a=clampf(1.0-d,0,1); a=smoothstep(0.0,0.75,a)*clampf(0.62+n.get_noise_2d(x,y)*0.9,0,1); im.set_pixel(x,y,Color(1,1,1,a))
 	im.generate_mipmaps(); shared["puff"]=ImageTexture.create_from_image(im); return shared["puff"]
+static func _lampin(mesh:Mesh,i:int,k:String)->Material:
+	var vs=mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]; var lo=Vector3(9,9,9); var hi=-lo
+	for p in vs: var a=Vector3(absf(p.x),p.y,p.z); lo=lo.min(a); hi=hi.max(a)
+	return RaceWorld.smat("lamp",{"lo":lo,"hi":hi,"count":{"porsche":1.0,"huracan":2.0,"jesko":3.0,"chiron":4.0}.get(k,2.0)})
 static func _plate(mesh:Mesh,i:int,k:String)->Material:
 	var b=AABB(); var vs=mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]; b.position=vs[0]
 	for p in vs: b=b.expand(p)

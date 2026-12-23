@@ -13,7 +13,7 @@ def build():
      dict(y=0,x=[(X0,.05),(-1.8,0),(1.9,0),(X1,.02)],z=[(X0,.83),(-1.5,.90),(-1.0,1.0),(-.5,1.10),(0,1.138),(.3,1.11),(.6,1.01),(.95,.86),(1.2,.765),(1.35,.72),(1.6,.67),(2.0,.585),(X1,.512)])]
     B=Body(dict(x=(X0,X1),lines=L,r=[0,.02,.04,[(X0,.05),(-1.3,.12),(0,.05),(.8,.07),(1.3,.10),(X1,.04)],[(X0,.03),(-1.2,.07),(0,.03),(1.3,.08),(X1,.035)],[(X0,.05),(0,.04),(1.3,.10)],.10,0],
       b=[0,0,0,.003,.010,.004,.012,.010],bow=[(X0,-.07),(-1.5,-.01),(-.8,0),(1.3,0),(1.9,.07),(X1,.20)],bowp=2.4,smooth=.024,bulge=.03))
-    C=Car('f80',B); S=(.35,1.2); X=(1.5,2.7); XR=(-2.7,-1.8)
+    C=Car('f80',B,tail=(-2.258,.030,2.4,.06)); S=(.35,1.2); X=(1.5,2.7); XR=(-2.7,-1.8)
     for x,r in((xf,Rf+.034),(xr,Rr+.034)): C.arch(x,r,r-.03)
     # cabin: black upper with glazing
     C.patch(np.array([(1.02,.765),(.62,.93),(.25,1.035),(-.10,1.06),(-.50,1.03),(-.62,.86),(-.35,.835),(.15,.79),(.6,.77)]),'y',(.36,1.1),.02,'glass',gap=.003)
@@ -46,18 +46,19 @@ def build():
     sh=lambda k:np.array([(.835+k*x,.545+k*z) for x,z in((-.040,.055),(.040,.055),(.040,-.005),(.022,-.045),(0,-.062),(-.022,-.045),(-.040,-.005))])
     C.patch(sh(1),'y',(.8,1.1),.004,'badge',gap=0,sink=-.0015); C.patch(np.array([(.822,.52),(.848,.52),(.853,.555),(.840,.585),(.822,.57)]),'y',(.8,1.1),.004,'dark',gap=0,sink=-.0022)
     sk=Polygon([(.72,.80),(-.92,.80),(-.95,1.02),(-.6,.985),(.2,.955),(.72,1.0)]); m=prism(sk,'z',.09,.118); C.add_man(m,'carbon'); C.add_man(m.mirror([0,1,0]),'carbon')
-    # rear: full-width lamp slot, big diffuser, central exhaust, active wing
-    C.patch(Polygon([(-.90,.60),(-.90,.745),(.90,.745),(.90,.60)]),'x',XR,.05,'dark',mirror=False,keep=False)
-    P,F=tube([(-2.325+.07*abs(y)**2.4,y,.672) for y in np.linspace(-.86,.86,41)],.0125,8); C.add(P,F,'tail')
-    C.cut(Polygon([(-.92,.30),(-.88,.50),(.88,.50),(.92,.30),(.7,.12),(-.7,.12)]),'x',(-2.8,-2.02),'dark',mirror=False)
-    for y in(.10,.27,.44,.60):
-        q=prism(Polygon([(-1.7,.12),(-2.24,.24),(-2.26,.45),(-1.95,.40)]),'y',y-.005,y+.005); C.add_man(q,'carbon'); C.add_man(q.mirror([0,1,0]),'carbon')
-    P,F=wing([(y,-1.75,.10,.62,20,.03,0) for y in np.linspace(-.62,.62,3)]); C.add(P,F,'carbon')
-    C.pipe((-2.22,.001,.56),.062,.12,'metal',mirror=False)
-    C.patch(Polygon([(-.25,.52),(.25,.52),(.25,.58),(-.25,.58)]),'x',XR,.01,'dark',mirror=False)
+    # rear: full-width black visor with a floating light blade, louvred lower fascia, centre pipe, diffuser
+    bd=Polygon([(-.875,.655),(-.86,.775),(.86,.775),(.875,.655),(.70,.635),(-.70,.635)]); C.patch(bd,'x',XR,.05,'dark',mirror=False,keep=False)
+    C.tail_solid(bd.buffer(.003).difference(bd.buffer(-.008)),'black',.002,.05)
+    C.tail_solid(Polygon([(-.835,.700),(-.84,.716),(.84,.716),(.835,.700)]),'tail',.002,.03); C.tail_solid(Polygon([(-.835,.724),(-.835,.728),(.835,.728),(.835,.724)]),'black',.006,.04); C.tail_solid(Polygon([(-.835,.688),(-.835,.692),(.835,.692),(.835,.688)]),'black',.006,.04)
+    for y in(.60,.68,.76): C.tail_solid(Polygon([(y,.744),(y+.055,.744),(y+.050,.758),(y+.005,.758)]),'tail',-.006,.02,mirror=True)
+    lo=Polygon([(-.86,.425),(-.80,.555),(-.30,.555),(-.22,.60),(.22,.60),(.30,.555),(.80,.555),(.86,.425)]); C.patch(lo,'x',XR,.045,'mesh',mirror=False,keep=False,floor='mesh'); C.tail_solid(lo.buffer(.003).difference(lo.buffer(-.012)),'carbon',.004,.05)
+    for z in(.462,.500): C.tail_solid(Polygon([(.17,z),(.78,z),(.77,z+.009),(.17,z+.009)]),'carbon',-.008,.03,mirror=True)
+    C.exhaust(0,.535,.055,.045,'metal','carbon')
+    a=C.tail; C.tail=(a[0]-.006,*a[1:]); C.number_plate(.415,.225,.050); C.tail=a
+    C.diffuser([.12,.29,.46,.63],-1.66,.408,.80)
     wy=np.linspace(-.90,.90,41); P,F=wing([(y,-1.98,.965-.045*(abs(y)/.9)**8,.36,9,.09,-.04) for y in wy]); C.add(P,F,'paint')
-    for sg in(1,-1): C.add_man(prism(np.array([(-2.02,.80),(-2.16,.80),(-2.24,.945),(-2.10,.955)]),'y',*( (.50,.512) if sg>0 else(-.512,-.50))),'carbon')
-    for sg in(1,-1): C.add_man(prism(np.array([(-1.96,.86),(-2.36,.90),(-2.38,1.01),(-2.0,.965)]),'y',*((.895,.907) if sg>0 else(-.907,-.895))),'paint')
+    for sg in(1,-1): C.add_man(prism(rnd([(-2.00,.78),(-2.16,.78),(-2.25,.945),(-2.08,.96)]),'y',*( (.50,.512) if sg>0 else(-.512,-.50))),'carbon')
+    for sg in(1,-1): C.add_man(prism(rnd([(-1.95,.87),(-2.22,.85),(-2.36,.91),(-2.39,1.02),(-2.0,.975)],.035),'y',*((.895,.907) if sg>0 else(-.907,-.895))),'paint')
     mir(C,.86,.97,.90,mat='black')
     d=lambda:spokes(5,'rim',.05,[(0,.040,.60,.04,0),(.35,.030,.70,.034,0),(.75,.022,.86,.03,0),(1,.020,.93,.03,0)],centre='badge',cr=.030)
     f=make_wheel(Rf,.285,.262,d(),lip_mat='rim2',cal_mat='caliper',disc=.205); r=make_wheel(Rr,.345,.270,d(),lip_mat='rim2',cal_mat='caliper',disc=.198)

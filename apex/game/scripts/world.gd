@@ -214,29 +214,34 @@ func _objects():
 				var xf=[]; for i in range(v,X.size(),3): xf.append(Transform3D(Basis(Vector3.UP,X[i][2]).scaled(Vector3.ONE*X[i][1]),X[i][0]+Vector3(0,X[i][1]*0.12,0)))
 				var L=lod_meshes("res://assets/props/rock%d.glb"%v); _multi(L[0],rm,xf,[],80.0*q,96.0); _multi(L[1],rm,xf,[],700.0,96.0,80.0*q)
 		elif kind=="tower":
-			var xf=[]; var cu=[]; for i in X.size(): xf.append(Transform3D(Basis(Vector3.UP,X[i][2])*Basis.from_scale(Vector3(E[i][0],X[i][1],E[i][1])),X[i][0])); cu.append(Color(E[i][2],0,0,0))
-			var bm=BoxMesh.new(); bm.size=Vector3.ONE; bm=_unit_box(); _multi(bm,smat("facade",{"style":1.0 if id=="desert" else 0.0,"wall_a":tex("tex/concrete_a"),"signs":tex("tex/signs")}),xf,cu,20000.0,320.0)
+			Towers.build(self,X,E,id=="desert")
 		elif kind in ["villa","chalet","minka"]:
-			var bx=[]; var cu=[]; var rf=[]
-			for i in X.size():
-				var e=E[i][0]; var s=X[i][1]; var sz=Vector3(8.0+4.0*fposmod(e*7.0,1.0),(5.2 if kind!="villa" else (6.2 if e<0.6 else 9.3)),7.5+3.0*fposmod(e*13.0,1.0))*s; var B=Basis(Vector3.UP,X[i][2]); var p=X[i][0]-Vector3(0,1.6,0); sz.y+=1.6; bx.append(Transform3D(B*Basis.from_scale(sz),p)); cu.append(Color(e,0,0,0)); var ov=1.10 if kind=="villa" else 1.28; rf.append(Transform3D(B*Basis.from_scale(Vector3(sz.x*ov,(1.9 if kind=="villa" else 3.4)*s,sz.z*ov)),p+Vector3(0,sz.y-0.02,0)))
-			_multi(_unit_box(),smat("facade",{"style":2.0 if kind=="villa" else 3.0,"wall_a":tex("tex/plaster_a") if kind=="villa" else tex("tex/bark_a")}),bx,cu,2600.0,256.0)
-			var rm=StandardMaterial3D.new(); rm.albedo_texture=tex("tex/roof_tiles_a"); rm.uv1_scale=Vector3(4,3,1); rm.roughness=0.9; if kind!="villa": rm.albedo_color=Color(0.32,0.30,0.30)
-			_multi(_roof(),rm,rf,[],2600.0,256.0)
+			var nv={"villa":3,"chalet":2,"minka":2}[kind]; var k0=0; var kd={"villa":0.0,"chalet":1.0,"minka":2.0}[kind]
+			if id=="iceland": nv=1; k0=2; kd=3.0
+			var hm=house_mat(kd,0.0)
+			for v in nv:
+				var xf=[]; var cu=[]
+				for i in X.size():
+					if int(E[i][0]*997.0)%nv!=v: continue
+					xf.append(Transform3D(Basis(Vector3.UP,X[i][2]).scaled(Vector3.ONE*X[i][1]*0.95),X[i][0])); cu.append(Color(E[i][0],0,0,0))
+				if xf.is_empty(): continue
+				var L=lod_meshes("res://assets/props/%s%d.glb"%[kind,v+k0]); var d0=130.0*q; _multi(L[0],hm,xf,cu,d0,64.0); _multi(L[1],hm,xf,cu,2600.0,200.0,d0)
 		elif kind=="burj":
 			var bs=[]; var cu=[]; var y=0.0; var p=X[0][0]
 			for k in 26:
 				var w=lerpf(74.0,9.0,pow(k/25.0,0.72)); var h=34.0
-				for r in 3: bs.append(Transform3D(Basis(Vector3.UP,r*TAU/3.0)*Basis.from_scale(Vector3(w*(1.0 if (k+r)%3 else 0.82),h,w*0.36)),p+Vector3(0,y,0))); cu.append(Color(0.33,0,0,0))
+				for r in 3: var ww=w*(1.0 if (k+r)%3 else 0.78); bs.append(Transform3D(Basis(Vector3.UP,r*TAU/3.0)*Basis.from_scale(Vector3(ww*0.62,h,w*0.36)),p+Basis(Vector3.UP,r*TAU/3.0)*Vector3(ww*0.24,0,0)+Vector3(0,y,0))); cu.append(Color(0.33,1,w*0.165,y))
 				y+=h*(0.93 if k<22 else 0.7)
-			_multi(_unit_box(),smat("facade",{"style":1.0,"wall_a":tex("tex/concrete_a"),"signs":tex("tex/signs")}),bs,cu,30000.0,2000.0); var cy=CylinderMesh.new(); cy.top_radius=0.4; cy.bottom_radius=3.5; cy.height=150; cy.radial_segments=8; var sm=StandardMaterial3D.new(); sm.metallic=0.9; sm.roughness=0.3; sm.albedo_color=Color(0.7,0.72,0.75); _mi(cy,sm).position=p+Vector3(0,y+70,0)
+			_multi(Towers.unit(true),Towers.facade(1.0),bs,cu,30000.0,2000.0); var cy=CylinderMesh.new(); cy.top_radius=0.4; cy.bottom_radius=3.5; cy.height=150; cy.radial_segments=8; var sm=StandardMaterial3D.new(); sm.metallic=0.9; sm.roughness=0.3; sm.albedo_color=Color(0.7,0.72,0.75); _mi(cy,sm).position=p+Vector3(0,y+70,0)
 		elif kind=="tokyotower":
 			var p=X[0][0]; var mt=StandardMaterial3D.new(); mt.albedo_color=Color(0.85,0.16,0.04); mt.roughness=0.5; mt.emission_enabled=true; mt.emission=Color(1.0,0.28,0.05); mt.emission_energy_multiplier=0.0; set_meta("tt",mt); var bs=[]; var wf=func(y): return 42.0*pow(1.0-y/255.0,1.7)+3.5
 			var seg=func(A:Vector3,B:Vector3,w:float): var d=B-A; bs.append(Transform3D(Basis.looking_at(d.normalized(),Vector3.FORWARD if absf(d.normalized().y)>0.98 else Vector3.UP)*Basis.from_scale(Vector3(w,w,d.length())),(A+B)*0.5+p))
 			for k in 22:
 				var y0=k*11.0; var y1=y0+11.0; var a0=wf.call(y0); var a1=wf.call(y1); var c0=[Vector3(-a0,y0,-a0),Vector3(a0,y0,-a0),Vector3(a0,y0,a0),Vector3(-a0,y0,a0)]; var c1=[Vector3(-a1,y1,-a1),Vector3(a1,y1,-a1),Vector3(a1,y1,a1),Vector3(-a1,y1,a1)]
 				for s in 4: seg.call(c0[s],c1[s],lerpf(2.6,0.9,k/22.0)); seg.call(c0[s],c1[(s+1)%4],0.6); seg.call(c0[(s+1)%4],c1[s],0.6); seg.call(c1[s],c1[(s+1)%4],0.8)
-			seg.call(Vector3(0,242,0),Vector3(0,330,0),1.6); var bm=BoxMesh.new(); bm.size=Vector3.ONE; _multi(bm,mt,bs,[],20000.0,4000.0); var dk=[Transform3D(Basis.from_scale(Vector3(34,12,34)),p+Vector3(0,120,0)),Transform3D(Basis.from_scale(Vector3(12,7,12)),p+Vector3(0,205,0))]; _multi(_unit_box(),smat("facade",{"style":0.0,"wall_a":tex("tex/concrete_a"),"signs":tex("tex/signs")}),dk,[Color(0.1,0,0,0),Color(0.1,0,0,0)],20000.0,4000.0)
+			seg.call(Vector3(0,242,0),Vector3(0,330,0),1.6); var bm=BoxMesh.new(); bm.size=Vector3.ONE; _multi(bm,mt,bs,[],20000.0,4000.0); var dk=[Transform3D(Basis.from_scale(Vector3(34,12,34)),p+Vector3(0,120,0)),Transform3D(Basis.from_scale(Vector3(12,7,12)),p+Vector3(0,205,0))]; _multi(Towers.unit(true),Towers.facade(0.0),dk,[Color(0.1,1,1.5,120),Color(0.1,1,1.5,205)],20000.0,4000.0)
+static func house_mat(k:float,snow:=0.0)->ShaderMaterial:
+	return smat("house",{"kind":k,"snow":snow,"wall_a":tex("tex/plaster_a"),"wall_n":tex("tex/plaster_n"),"roof_a":tex("tex/roof_tiles_a"),"stone_a":tex("tex/rock_a" if k>0.5 else "tex/sandstone_a"),"stone_n":tex("tex/rock_n" if k>0.5 else "tex/sandstone_n"),"wood_a":tex("tex/bark_a")})
 static var _ub:ArrayMesh; static var _rf:ArrayMesh
 static func _unit_box()->ArrayMesh:
 	if _ub: return _ub

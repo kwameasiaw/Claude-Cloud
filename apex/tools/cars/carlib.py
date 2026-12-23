@@ -123,13 +123,59 @@ def prism(poly,axis,a,b):
     return M.set_properties(3,lambda p,o:[0,0,0])
 
 class Car:
-    def __init__(s,name,body):
-        s.name=name; s.body=body; P,N,F=body.mesh(); s.B=to_man(P,F,N).as_original(); s.idB=s.B.original_id()
+    def __init__(s,name,body,tail=None):
+        """tail=(x at centre, forward sweep at the flank, power, rake): slice the pinched end seam off with a clean curved face"""
+        s.name=name; s.body=body; P,N,F=body.mesh(); s.B=to_man(P,F,N).as_original(); s.tail=tail
+        if tail: s.B=(s.B-s.tailcut(0)).as_original()
+        s.idB=s.B.original_id()
         s.src={s.idB:'paint'}; s.parts=[]; s.B0=s.B; s.inner={}
     def inn(s,d):
         if d not in s.inner:
             P,N,F=s.body.mesh(d,d); s.inner[d]=to_man(P,F,-N).as_original()
+            if s.tail: s.inner[d]=(s.inner[d]-s.tailcut(d)).as_original()
         return s.inner[d]
+    def tx(s,y,z,out=0.0):
+        """x of the tail face at (y,z); out>0 stands proud of it"""
+        a,b,p,k=s.tail; return a+b*(np.abs(y)/float(np.max(s.body.W)))**p+k*(z-.60)-out
+    def tailcut(s,d):
+        y=np.linspace(-1.15,1.15,93); z=np.linspace(-.1,1.5,33); Y,Z=np.meshgrid(y,z,indexing='ij'); X=s.tx(Y,Z)+d; e=1e-4
+        fy=(s.tx(Y+e,Z)-s.tx(Y-e,Z))/(2*e); fz=(s.tx(Y,Z+e)-s.tx(Y,Z-e))/(2*e); N=np.stack([-np.ones_like(Y),fy,fz],-1); N/=np.linalg.norm(N,axis=-1,keepdims=True)
+        A=np.stack([X,Y,Z],-1); Bk=np.stack([np.full_like(X,-4.),Y,Z],-1); n,m=Y.shape; P=np.vstack([A.reshape(-1,3),Bk.reshape(-1,3)]); NN=np.vstack([N.reshape(-1,3),0*N.reshape(-1,3)]); k=n*m
+        i,j=np.meshgrid(np.arange(n-1),np.arange(m-1),indexing='ij'); i=i.ravel();j=j.ravel(); a=i*m+j;b=a+1;c=a+m+1;dd=a+m
+        F=[np.stack([a,dd,c],1),np.stack([a,c,b],1),np.stack([a+k,c+k,dd+k],1),np.stack([a+k,b+k,c+k],1)]
+        for e_ in (np.arange(m),):
+            for r,fl in((0,0),((n-1)*m,1)):
+                q=r+np.arange(m-1); t=q+1; f=[np.stack([q,t,t+k],1),np.stack([q,t+k,q+k],1)]; F+=[x[:,::-1] for x in f] if fl else f
+        for r,fl in((0,1),(m-1,0)):
+            q=r+np.arange(n-1)*m; t=q+m; f=[np.stack([q,t,t+k],1),np.stack([q,t+k,q+k],1)]; F+=[x[:,::-1] for x in f] if fl else f
+        return to_man(P,np.concatenate(F),NN)
+    def tail_tube(s,pts,r,mat,out=0.0,mirror=True,n=12,sm=10):
+        q=spl([(*p,'c') if len(p)==2 else p[:2] for p in pts],sm,False); P,F=tube([(s.tx(y,z,out),y,z) for y,z in q],r,n); s.add(P,F,mat,mirror=mirror)
+    def tail_solid(s,poly,mat,out,back,mirror=False):
+        """a block following the tail face: 'out' proud of it, reaching 'back' behind it"""
+        me=prism(poly,'x',0,1); me=me.refine_to_length(.04) if hasattr(me,'refine_to_length') else me.refine(6)
+        M=me.warp(lambda v:(float(s.tx(v[1],v[2]))-out+(out+back)*v[0],v[1],v[2])); s.add_man(M,mat,35)
+        if mirror: s.add_man(M.mirror([0,1,0]),mat,35)
+    def holes(s,y,z,r,depth=.30,mat='dark'):
+        for sg in((1,-1) if y>.02 else (1,)): x=s.tx(y,z); s.cutman(Manifold.cylinder(depth+.2,r,r,48).rotate([0,90,0]).translate([x-.2,sg*y,z]),mat)
+    def exhaust(s,y,z,r,out=.03,mat='metal',rim='black'):
+        """a rolled-lip tailpipe sitting in its own recess"""
+        s.holes(y,z,r*1.22); x=float(s.tx(y,z)); m=y>.02
+        prof=[(r*.86,-.16),(r,-.16),(r,out-.012),(r*1.03,out-.004),(r*1.02,out+.002),(r*.96,out+.003),(r*.90,out-.006),(r*.86,out-.03)]
+        P,F=revolve(prof,48); P=P[:,[1,0,2]]*[-1,1,1]+[x,y,z]; s.add(P,F[:,::-1],mat,mirror=m)
+        P,F=revolve([(r*.87,-.10),(.0005,-.10),(.0005,-.11),(r*.87,-.11)],32); s.add(P[:,[1,0,2]]*[-1,1,1]+[x,y,z],F[:,::-1],'dark',mirror=m)
+        P,F=revolve([(r*1.22,-.012),(r*1.30,-.012),(r*1.31,.003),(r*1.27,.007),(r*1.21,.004)],48); s.add(P[:,[1,0,2]]*[-1,1,1]+[x,y,z],F[:,::-1],rim,mirror=m)
+    def number_plate(s,z,hw=.235,hh=.055):
+        r=lambda a,b,c:Polygon([(-a+c,-b),(a-c,-b),(a,-b+c),(a,b-c),(a-c,b),(-a+c,b),(-a,b-c),(-a,-b+c)])
+        mv=lambda P:Polygon([(u,v+z) for u,v in P.exterior.coords]); s.tail_solid(mv(r(hw+.012,hh+.012,.012)),'black',.007,.02); s.tail_solid(mv(r(hw,hh,.006)),'plate',.0105,.01)
+    def diffuser(s,ys,x0,ztop,hw,mat='black',zb=.135,lip=True):
+        """carbon ramp under the tail with swept fins and end fences"""
+        s.tint(Polygon([(-hw,.05),(hw,.05),(hw,ztop),(-hw,ztop)]),'x',(-3,x0-.02),'carbon',mirror=False)
+        xe=float(s.tx(0,ztop))
+        f=Polygon(spl([(x0,zb+.02,'c'),(xe+.16,zb,'c'),(xe+.03,zb+.045),(xe-.005,ztop-.05,'c'),(xe+.02,ztop+.02,'c'),(xe+.22,ztop-.02,'c'),(x0,zb+.09,'c')],6))
+        for y in ys:
+            for sg in((1,-1) if abs(y)>1e-3 else (1,)): s.add_man(prism(f,'y',sg*y-.006,sg*y+.006),mat)
+        for sg in(1,-1): s.add_man(prism(f.buffer(.004),'y',sg*hw-.006,sg*hw+.006),mat)
     def _pr(s,poly,axis,a,b):
         return prism(poly,axis,a,b)
     def region(s,poly,axis,rng,mirror=True):
@@ -141,7 +187,7 @@ class Car:
         """uniform-depth recess with an inset cover plate made of the original surface"""
         c=s.region(poly,axis,rng,mirror); cid=c.as_original(); s.src[cid.original_id()]=floor
         inn=s.inn(depth); s.src[inn.original_id()]=floor
-        shell=(cid^s.B0)-inn
+        shell=(cid-inn) if s.tail and axis=='x' and rng[1]<0 else (cid^s.B0)-inn  # tail: cut past the skin so no coincident faces are left
         if keep:
             p=Polygon(poly) if isinstance(poly,np.ndarray) else poly
             q=p.buffer(-gap); c2=s.region(q,axis,rng,mirror)
@@ -237,6 +283,12 @@ def tube(path,r,n=10):
     P,F=grid(np.array(G),cv=True); k=len(P); m=len(path)
     P=np.vstack([P,path[0],path[-1]]); j=np.arange(n); F=np.vstack([F,np.stack([np.full(n,k),(j+1)%n,j],1),np.stack([np.full(n,k+1),(m-1)*n+j,(m-1)*n+(j+1)%n],1)])
     return P,F
+def rnd(p,r=.028):
+    """soften the corners of a side plate"""
+    p=Polygon(p); return p.buffer(-r).buffer(r,quad_segs=5)
+def scoop(x,y,z,rx,ry,rz):
+    """clean rounded air-curtain duct, mirrored"""
+    m=Manifold.sphere(1,40).scale([rx,ry,rz]).translate([x,y,z]); return m+m.mirror([0,1,0])
 def hull_box(a,b):
     return Manifold.cube([b[0]-a[0],b[1]-a[1],b[2]-a[2]]).translate(list(a))
 def airfoil(c,t=0.12,cam=-0.05,n=18):

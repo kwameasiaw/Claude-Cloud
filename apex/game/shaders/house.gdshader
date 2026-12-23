@@ -1,0 +1,27 @@
+shader_type spatial;
+render_mode cull_back;
+#include "res://shaders/common.gdshaderinc"
+// one surface for a whole house. COLOR.r = material id/16, .g = occlusion, .b = random; INSTANCE_CUSTOM.x = house seed; kind 0 villa, 1 alpine, 2 minka, 3 nordic
+uniform float kind=0.0; uniform sampler2D wall_a:source_color,repeat_enable,filter_linear_mipmap; uniform sampler2D wall_n:hint_normal,repeat_enable,filter_linear_mipmap; uniform sampler2D roof_a:source_color,repeat_enable,filter_linear_mipmap; uniform sampler2D stone_a:source_color,repeat_enable,filter_linear_mipmap; uniform sampler2D stone_n:hint_normal,repeat_enable,filter_linear_mipmap; uniform sampler2D wood_a:source_color,repeat_enable,filter_linear_mipmap; uniform float snow=0.0;
+varying flat float sd; varying vec3 wn; varying float hy; varying vec3 lp;
+void vertex(){ sd=INSTANCE_CUSTOM.x; wn=normalize((MODEL_MATRIX*vec4(NORMAL,0.0)).xyz); hy=VERTEX.y; lp=VERTEX; vec3 t=abs(NORMAL.y)>0.9?vec3(1.0,0.0,0.0):normalize(cross(vec3(0.0,1.0,0.0),NORMAL)); TANGENT=t; BINORMAL=cross(NORMAL,t); }
+void fragment(){
+	int id=int(COLOR.r*16.0); float ao=COLOR.g,rn=COLOR.b; float s1=fract(sd*7.31),s2=fract(sd*31.7),s3=fract(sd*91.3); vec2 p=UV; float dist=-VERTEX.z; float nz=texture(g_noise,lp.xz*0.045+lp.y*0.031+sd).r; float n2=texture(g_noise,p*0.21+sd*3.0).r;
+	vec3 al=vec3(0.5); float ro=0.85,me=0.0; vec3 e=vec3(0.0); vec3 nm=vec3(0.5,0.5,1.0); float nd=0.0; vec2 q=p; vec2 gx=dFdx(p),gy=dFdy(p);
+	if(id==0){ vec3 w=textureGrad(wall_a,p/2.6,gx/2.6,gy/2.6).rgb; vec3 pc=kind<0.5?(s1<0.34?vec3(0.95,0.80,0.58):(s1<0.62?vec3(0.92,0.64,0.49):(s1<0.84?vec3(0.95,0.90,0.80):vec3(0.86,0.52,0.40)))):vec3(0.94,0.92,0.87); al=w*pc*1.0; nm=textureGrad(wall_n,p/2.6,gx/2.6,gy/2.6).rgb; nd=0.6;
+		float st=smoothstep(0.50,0.85,textureGrad(g_noise,vec2(p.x*0.55,p.y*0.045)+sd,gx*0.3,gy*0.1).r); al*=1.0-0.22*st; al*=mix(vec3(0.62,0.56,0.46),vec3(1.0),smoothstep(0.1,1.1,hy+0.7*(n2-0.5))); }
+	else if(id==1){ vec3 r=textureGrad(roof_a,p/2.2,gx/2.2,gy/2.2).rgb; float row=fract(p.y/0.36); float tn=h21(floor(vec2(p.x/0.23,p.y/0.36))+sd*31.0); float far=smoothstep(25.0,70.0,dist); float ed=mix(smoothstep(0.0,0.14,row)*0.45+0.55,0.86,far); vec3 g=kind<0.5?mix(vec3(0.50,0.17,0.075),vec3(0.42,0.235,0.13),nz):(kind<1.5?mix(vec3(0.24,0.17,0.13),vec3(0.31,0.27,0.24),nz):mix(vec3(0.15,0.165,0.185),vec3(0.24,0.25,0.265),nz)); al=g*(0.55+0.9*dot(r,vec3(0.33)))*mix(0.74+0.52*tn,1.0,far)*ed; al=mix(al,vec3(0.20,0.21,0.13),0.45*smoothstep(0.55,0.80,n2)*step(kind,2.5)); ro=kind>1.5?0.52:0.86; nm=vec3(0.5,0.5-0.22*(1.0-smoothstep(0.0,0.18,row))*(1.0-far),1.0); nd=1.0; }
+	else if(id==2||id==7){ float on=step(0.45,fract(rn*17.0+sd*5.0)); if(id==2){ al=vec3(0.018,0.024,0.030); float cur=smoothstep(0.30,0.34,abs(p.x-0.5))*step(0.4,fract(rn*7.0)); al=mix(al,vec3(0.30,0.28,0.25),cur*0.55); ro=0.045; me=0.35; vec2 c=p-vec2(0.5,0.62); e=vec3(1.0,0.66,0.34)*on*g_night*(0.35+1.4*exp(-dot(c,c)*5.0))*mix(1.0,0.45,cur); }
+		else { vec2 g=abs(fract(p*vec2(4.0,5.0))-0.5); float k=max(smoothstep(0.455,0.485,g.x),smoothstep(0.455,0.485,g.y)); al=mix(vec3(0.86,0.83,0.76),vec3(0.13,0.08,0.05),k); e=vec3(1.0,0.72,0.42)*(1.0-k)*(0.25+0.75*on)*g_night*(0.55+0.5*p.y); } }
+	else if(id==3){ vec3 c=kind<0.5?(s2<0.35?vec3(0.13,0.27,0.22):(s2<0.65?vec3(0.18,0.29,0.40):(s2<0.85?vec3(0.42,0.52,0.48):vec3(0.36,0.20,0.12)))):vec3(0.22,0.34,0.20); float sl=fract(p.y/0.07); float fd=1.0-smoothstep(8.0,28.0,dist); al=c*(1.0-fd*0.55*smoothstep(0.55,1.0,sl))*(0.85+0.3*n2); nm=vec3(0.5,mix(0.5,0.5+0.35*(sl-0.35),fd),1.0); nd=1.0; ro=0.6; }
+	else if(id==4){ al=textureGrad(stone_a,p/2.4,gx/2.4,gy/2.4).rgb*(kind<0.5?vec3(1.25,1.15,1.0):vec3(1.05)); nm=textureGrad(stone_n,p/2.4,gx/2.4,gy/2.4).rgb; nd=1.0; ro=0.9; }
+	else if(id==5){ al=vec3(0.84,0.82,0.77)*(0.88+0.2*n2); ro=0.55; }
+	else if(id==6){ al=kind>2.5?(s2<0.5?vec3(0.38,0.07,0.05):vec3(0.12,0.13,0.14)):vec3(0.035); ro=0.42; me=kind>2.5?0.3:0.6; }
+	else if(id==8||id==9){ vec2 b=abs(wn.y)>0.6||kind>1.5&&id==8?p.yx:p; float pl=id==9?0.0:b.y/0.19; float f=fract(pl); float pid=floor(pl); vec3 w=textureGrad(wood_a,b*vec2(0.22,0.9)+vec2(pid*0.37,pid*0.19),gx*0.5,gy*0.5).rgb; float fd=1.0-smoothstep(14.0,50.0,dist);
+		if(id==9){ vec3 c=s1<0.34?vec3(0.52,0.09,0.06):(s1<0.6?vec3(0.86,0.85,0.81):(s1<0.8?vec3(0.75,0.52,0.14):vec3(0.14,0.24,0.33))); float a=fract(p.x/0.13); al=c*(0.9+0.2*n2); nm=vec3(0.5+0.35*fd*sin(a*6.283),0.5,1.0); nd=1.0; ro=0.45; me=0.1; }
+		else { vec3 c=kind<0.5?vec3(0.36,0.25,0.16):(kind<1.5?mix(vec3(0.42,0.24,0.12),vec3(0.24,0.14,0.08),s1):vec3(0.16,0.10,0.07)); al=c*(0.5+1.3*dot(w,vec3(0.33)))*(0.80+0.40*h21(vec2(pid,sd*13.0)+rn))*(1.0-0.6*fd*(kind<1.5?smoothstep(0.90,0.97,f):0.0)); nm=vec3(0.5,0.5-0.2*fd*(kind<1.5?smoothstep(0.85,1.0,f):0.0),1.0); nd=1.0; ro=0.78; } }
+	else { vec2 c=floor(p*18.0); float h=h21(c+rn); float fl=step(0.62,h); vec3 fc=fract(h*31.0)<0.6?vec3(0.75,0.04,0.05):vec3(0.85,0.30,0.45); al=mix(vec3(0.07,0.16,0.04)*(0.5+h),fc,fl); nm=vec3(0.2+0.6*h,0.2+0.6*fract(h*13.0),0.8); nd=1.0; }
+	float up=smoothstep(0.45,0.75,wn.y+0.35*(nz-0.5)); if(snow>0.0){ float s=up*snow*step(0.0,hy); al=mix(al,vec3(0.86,0.90,0.95),s); ro=mix(ro,0.75,s); nd*=1.0-0.7*s; }
+	al*=mix(1.0,id==0||id==4||id==8?0.62:0.8,g_wet*0.8); ro=mix(ro,ro*0.45,g_wet*(id==1||id==4||id==8?1.0:0.5));
+	ALBEDO=al*(0.45+0.55*ao); AO=ao; AO_LIGHT_AFFECT=0.25; ROUGHNESS=ro; METALLIC=me; EMISSION=e; SPECULAR=0.5; NORMAL_MAP=nm; NORMAL_MAP_DEPTH=nd*(1.0-smoothstep(60.0,160.0,dist));
+}
