@@ -100,8 +100,8 @@ func show_car(p:int):
 	if state!="menu": return
 	if mcar: mcar.free()
 	var w=worlds[D.WORLDS[set_.dest]]; mcar=CarVis.make(D.CARS[set_["car%d"%p]],set_["paint%d"%p],w.bit,true); add_child(mcar); mcar.transform=w.at(176,1.2); mcar.w[0].rotation.y=0.35; mcar.w[1].rotation.y=0.35; get_viewport().msaa_3d=Viewport.MSAA_4X if cfg.quality>0 else Viewport.MSAA_2X
-	for L in [[Vector3(-4.2,4.6,-3.4),5.0,Color(1,0.97,0.92)],[Vector3(4.4,4.2,-1.0),3.6,Color(0.86,0.93,1.0)],[Vector3(0.5,4.8,4.6),4.0,Color(1,0.95,0.88)]]: # showroom softboxes
-		var l=OmniLight3D.new(); l.position=L[0]; l.light_energy=L[1]; l.light_color=L[2]; l.omni_range=9.5; l.light_size=0.8; l.layers=w.bit; l.light_cull_mask=w.bit; mcar.add_child(l)
+	for L in [[Vector3(-4.2,4.6,-3.4),0.9,Color(1,0.97,0.92)],[Vector3(4.4,4.2,-1.0),0.7,Color(0.86,0.93,1.0)],[Vector3(0.5,4.8,4.6),0.7,Color(1,0.95,0.88)]]: # showroom softboxes
+		var l=OmniLight3D.new(); l.position=L[0]; l.light_energy=L[1]; l.light_color=L[2]; l.omni_range=9.5; l.light_size=0.8; l.light_volumetric_fog_energy=0.0; l.light_specular=0.0; l.layers=w.bit; l.light_cull_mask=w.bit; mcar.add_child(l)
 func _menu(dt):
 	mt+=dt; var w=worlds.get(D.WORLDS[set_.dest])
 	if not w or not mcar: return
@@ -139,7 +139,7 @@ func start_race():
 	for i in N:
 		var h=i-riv; var c=RCar.new(); var pl=h>=0; var ck=D.CARS[s.car1 if h==0 else (s.car2 if h==1 else picks[i])]; c.setup(ck,w0); c.human=h if pl else -1; c.name=("PLAYER %d"%(h+1) if two else "YOU") if pl else NAMES[i]; c.place(w0.length-13.0-i*8.2,-2.7 if i%2==0 else 2.7); c.lapdist=c.s-w0.length; c.total=c.lapdist; c.lap_done.connect(_lap); cars.append(c)
 		var v=CarVis.make(ck,(s.paint1 if h==0 else s.paint2) if pl else 1+(i*5+3)%(D.PAINTS.size()-1),w0.bit,pl); add_child(v); vis.append(v); X0.resize(N); X1.resize(N); X0[i]=c.xform(); X1[i]=X0[i]
-		if not pl: Driver.new(c,UI.DF[s.diff][1]*(1.0+0.012*(riv-i)-0.02))
+		if not pl: Driver.new(c,UI.DF[s.diff][1]*(1.0+0.012*(riv-i)-0.02)).balance(D.CARS[s.car1])
 		else: c.auto=s.auto1 if h==0 else s.auto2; c.assist=[0.0,0.55,1.0][s.assist]
 		snd.add_car(c,pl,i)
 		if auto.has("skip"): c.place(w0.length-float(auto.skip)-i*8.2,-2.7 if i%2==0 else 2.7); c.lapdist=c.s; c.vel=c.fwd*55.0; X0[i]=c.xform(); X1[i]=X0[i]
@@ -186,7 +186,7 @@ func _lap(c:RCar):
 	if h>=0:
 		var b=best_for(c); var rec=c.valid and (b<=0 or c.lap_time<b)
 		if rec:
-			best[bkey(c)]=c.lap_time; snd.play("best",0.7)
+			best[bkey(c)]=c.lap_time; snd.play("best",0.7); save()
 			if set_.mode=="trial": _save_ghost(c)
 		hd.say(Hud.ft(c.lap_time),("NEW RECORD" if b<=0 else "NEW RECORD  %.3f"%(c.lap_time-b)) if rec else ("%+.3f to your best"%(c.lap_time-b) if c.valid else "LAP NOT COUNTED"),3.2)
 	c.lap_time=0; c.valid=true
@@ -238,7 +238,7 @@ func _phys(dt):
 		if c.ai and c.human<0 and show_pos:
 			var lead=-1e9
 			for o in cars: lead=maxf(lead,o.total if o.human>=0 else -1e9)
-			c.pow_mul=float({"huracan":1.45,"porsche":1.30,"f80":1.0,"chiron":1.05,"jesko":0.88}[c.key])*(1.0+clampf((lead-c.total)/900.0,-0.07,0.05)*(1.0 if set_.diff<3 else 0.3))
+			c.pow_mul=c.ai.tune*(1.0+clampf((lead-c.total)/900.0,-0.07,0.05)*(1.0 if set_.diff<3 else 0.3))
 	for i in cars.size():
 		var c=cars[i]; X0[i]=X1[i]; c.tick(dt); X1[i]=c.xform()
 		if state!="grid" and not c.finished: c.lap_time+=dt

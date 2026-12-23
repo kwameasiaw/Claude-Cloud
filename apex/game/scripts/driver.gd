@@ -3,8 +3,12 @@ class_name Driver extends RefCounted
 var car:RCar; var skill:=0.95; var off:=0.0; var off_t:=0.0; var prof:={}; var seed_:=0.0; var stuck:=0.0; var rev:=0.0; var err:=0.0
 func _init(c:RCar,sk:float): car=c; skill=sk; c.ai=self; c.auto=true; c.assist=1.0; seed_=randf()*100.0
 static var cache:={}
+const PACE:={"jesko":1.0,"huracan":1.107,"porsche":1.112,"f80":1.005,"chiron":1.054} # measured lap-time ratio
+## evens the field: a rival is tuned to the pace of the player's car, whichever car that is
+func balance(player:String): var r=PACE[car.key]/PACE[player]; car.grip*=pow(r,2.1); tune=pow(r,3.2)
+var tune:=1.0
 static func profile(w:RaceWorld,c:RCar,mu:float)->PackedFloat32Array:
-	var k="%s|%s|%.2f"%[w.id,c.key,mu]; if cache.has(k): return cache[k]
+	var k="%s|%s|%.2f|%.3f"%[w.id,c.key,mu,c.grip]; if cache.has(k): return cache[k]
 	var n=w.n; var v=PackedFloat32Array(); v.resize(n); var g=c.grip*mu; var ae=0.6*c.sp.cla/c.m
 	for i in n:
 		var kk=absf(w.kl[i]); var lat=g*9.81*(1.0+0.9*absf(w.bank[i])); var den=kk-g*ae; v[i]=minf(c.vtop*1.05,sqrt(lat/den) if den>0.0006 else 200.0)
