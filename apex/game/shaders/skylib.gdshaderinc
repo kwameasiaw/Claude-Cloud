@@ -24,7 +24,7 @@ float dens(vec3 p,bool hi){
 	float w=texture(noise2,p.xz*0.000032+cloud_t*0.0002).r; vec4 n=textureLod(vol,q,0.0);
 	float h=clamp((p.y-1400.0)/2100.0,0.0,1.0); float env=smoothstep(0.0,0.16,h)*smoothstep(1.0,0.35,h);
 	float cov=mix(0.30,1.02,coverage)+(0.34-0.2*storm)*(w-0.5)+0.16*storm; float d=n.r*env-(1.0-cov)*0.92;
-	if(hi&&d>0.0){ vec4 m=textureLod(vol,q*4.3,0.0); float m2=textureLod(vol,q*13.7,0.0).g; d-=((1.0-m.g)*0.20+(1.0-m2)*0.09)*(1.0-clamp(d*1.7,0.0,1.0)); }
+	if(hi&&d>0.0){ vec4 m=textureLod(vol,q*4.3,0.0); float m2=textureLod(vol,q*13.7,0.0).g; float ff=1.0-smoothstep(3500.0,11000.0,length(p)); d-=((1.0-m.g)*0.20*(0.55+0.45*ff)+0.04*(1.0-ff)+(1.0-mix(0.6,m2,ff))*0.09)*(1.0-clamp(d*1.7,0.0,1.0)); }
 	return clamp(d*3.2,0.0,1.0);
 }
 vec4 clouds(vec3 d,vec3 l,vec3 lcol,vec3 amb,vec2 px){

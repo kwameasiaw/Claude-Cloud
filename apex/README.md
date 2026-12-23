@@ -23,6 +23,16 @@ xattr -dr com.apple.quarantine "/Applications/APEX World Tour.app"
 
 To update from an older version, quit the game and replace the app in Applications. Records, ghosts and settings are kept.
 
+## What changed in 1.2
+
+A graphics update. Handling, sounds and rumble are unchanged.
+
+- **Buildings:** Tokyo's towers have rounded corners, set-back windows, balconies, rooftop plant, shopfronts and lit signs. The villas, chalets and Japanese houses are full 3D models with tiled roofs, shutters and eaves.
+- **Mountains:** the distant ranges have ridges, gullies, forest and snow, in place of smooth slopes.
+- **Trees, rocks and verges:** more detailed trees and boulders up close, bushes and stones beside the road, and real grass blades and wild flowers.
+- **Cars:** rebuilt tails, lamps, exhausts, wings and diffusers, visible headlamp interiors, and correct road reflections on the lower body.
+- **Road and light:** worn painted kerbs, cleaner clouds, smoother dunes, and brighter Tokyo streets at night.
+
 ## What changed in 1.1
 
 - **Crash fixed.** It could happen when a race ended or restarted after driving through world gates.

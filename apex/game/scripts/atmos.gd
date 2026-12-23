@@ -10,7 +10,7 @@ static func volume()->ImageTexture3D:
 	im.convert(Image.FORMAT_RG8); var a:Array[Image]=[]; for i in 64: a.append(im.get_region(Rect2i((i%8)*64,(i/8)*64,64,64)))
 	vol=ImageTexture3D.new(); vol.create(Image.FORMAT_RG8,64,64,64,false,a); return vol
 func add_world(w:RaceWorld):
-	var c=w.cfg; var e=Environment.new(); var sm=RaceWorld.smat("sky",{"vol":volume(),"noise2":RaceWorld.tex("tex/noise"),"haze":c.haze,"haze_tint":c.haze_tint,"city_glow":c.city,"ground_col":c.far_low,"steps":4})
+	var c=w.cfg; var e=Environment.new(); var sm=RaceWorld.smat("sky",{"vol":volume(),"noise2":RaceWorld.tex("tex/noise"),"haze":c.haze,"haze_tint":c.haze_tint,"city_glow":c.city,"ground_col":Color(0.115,0.112,0.108).lerp(c.far_low,0.22),"steps":4})
 	# clouds are ray-marched into a dome texture, a strip per frame
 	var N=[768,1024,1536,2048][quality]; var vp=SubViewport.new(); vp.size=Vector2i(N,N); vp.disable_3d=true; vp.use_hdr_2d=true; vp.transparent_bg=true; vp.render_target_clear_mode=SubViewport.CLEAR_MODE_NEVER; vp.render_target_update_mode=SubViewport.UPDATE_ALWAYS; add_child(vp)
 	var dm=RaceWorld.smat("dome",{"vol":volume(),"noise2":RaceWorld.tex("tex/noise"),"haze":c.haze,"haze_tint":c.haze_tint,"city_glow":c.city,"steps":[26,34,44,56][quality],"size":float(N)}); var cr=ColorRect.new(); cr.material=dm; cr.size=Vector2(N,N); vp.add_child(cr); sm.set_shader_parameter("dome",vp.get_texture())
