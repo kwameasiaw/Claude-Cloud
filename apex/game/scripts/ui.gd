@@ -40,13 +40,21 @@ func items()->Array:
 			o.append({"t":"GRAPHICS","v":func(): return QN[c.quality],"d":func(d): c.quality=clampi(c.quality+d,0,3); g.apply_cfg(true),"tip":"Balanced suits a MacBook Air. High and Ultra are for a cool, plugged-in Mac or a smaller window."}); o.append({"t":"RESOLUTION","v":func(): return "AUTOMATIC" if c.dyn else "%d %%"%int(c.scale*100),"d":func(d): _scale(d),"tip":"Automatic adjusts 3D resolution on the fly to hold a smooth frame rate."}); o.append({"t":"DISPLAY","v":func(): return "FULL SCREEN" if c.full else "WINDOW","d":func(_d): c.full=not c.full; g.apply_cfg()}); o.append({"t":"MOTION BLUR","v":func(): return "ON" if c.blur else "OFF","d":func(_d): c.blur=not c.blur; g.apply_cfg()}); o.append({"t":"CAMERA SHAKE","v":func(): return "ON" if c.shake else "OFF","d":func(_d): c.shake=not c.shake})
 			for x in [["MUSIC","vm"],["EFFECTS","vs"],["ENGINES","ve"]]: o.append({"t":x[0],"v":func(): return "%d"%roundi(c[x[1]]*10),"d":func(d): c[x[1]]=clampf(c[x[1]]+d*0.1,0,1); g.apply_cfg()})
 			o.append({"t":"STEERING INPUT","v":func(): return "KEYBOARD" if c.input=="kb" else "MOUSE","d":func(_d): c.input="mouse" if c.input=="kb" else "kb","tip":"Mouse: move to steer, left button throttle, right button brake, wheel to shift. A controller always works too."}); o.append({"t":"SPEED UNITS","v":func(): return "KM/H" if c.kmh else "MPH","d":func(_d): c.kmh=not c.kmh}); o.append({"t":"FRAME COUNTER","v":func(): return "ON" if c.fps else "OFF","d":func(_d): c.fps=not c.fps}); o.append({"t":"BACK","go":func(): g.save(); back()})
-		"controls": o.append({"t":"STEERING CHECK","v":func(): return _stick(),"tip":"What the game reads from your stick right now. Let go of it: a few percent either way is normal, and the game re-centres it on every starting grid."}); o.append({"t":"BACK","go":func(): back()})
+		"controls": o.append({"t":"STEERING CHECK","v":func(): return _stick(),"tip":"Everything the game can see trying to steer. With your hands off it should say Straight Ahead; a few percent of stick is normal and is re-centred on every grid."}); o.append({"t":"BACK","go":func(): back()})
 		"pause": o.append({"t":"RESUME","go":func(): g.pause(false)}); o.append({"t":"RESTART","go":func(): g.pause(false); g.start_race()}); o.append(_help()); o.append({"t":"OPTIONS","go":func(): go("options")}); o.append({"t":"CONTROLS","go":func(): go("controls")}); o.append({"t":"LEAVE RACE","go":func(): g.pause(false); g.to_menu()})
 		"results": o.append({"t":"RACE AGAIN","go":func(): g.start_race()}); o.append({"t":"CHANGE SETUP","go":func(): g.to_menu(true)}); o.append({"t":"MAIN MENU","go":func(): g.to_menu()})
 	return o
 func _stick()->String:
-	var p=Input.get_connected_joypads(); if p.is_empty(): return "NO CONTROLLER"
-	var x=Input.get_joy_axis(p[0],JOY_AXIS_LEFT_X); return "CENTRED" if absf(x)<0.02 else ("LEFT %d %%" if x<0 else "RIGHT %d %%")%int(absf(x)*100)
+	var a=[]
+	if Inp.k([KEY_A,KEY_LEFT]): a.append("LEFT KEY")
+	if Inp.k([KEY_D,KEY_RIGHT]): a.append("RIGHT KEY")
+	for p in Input.get_connected_joypads():
+		var x=Input.get_joy_axis(p,JOY_AXIS_LEFT_X)
+		if absf(x)>=0.02: a.append(("STICK LEFT %d %%" if x<0 else "STICK RIGHT %d %%")%int(absf(x)*100))
+		if Input.is_joy_button_pressed(p,JOY_BUTTON_DPAD_LEFT): a.append("D-PAD LEFT")
+		if Input.is_joy_button_pressed(p,JOY_BUTTON_DPAD_RIGHT): a.append("D-PAD RIGHT")
+	if g.cfg.input=="mouse": a.append("MOUSE %+d %%"%int((get_viewport().get_mouse_position().x/get_viewport().get_visible_rect().size.x-0.5)*200))
+	return "  ·  ".join(a) if a.size()>0 else "STRAIGHT AHEAD"
 func _help()->Dictionary: return {"t":"CORNERING HELP","v":func(): return HL[g.set_.help],"d":func(d): g.set_help(d),"tip":["Off: the raw car. Brake in a straight line, turn, then power out.","Standard: brakes and power leave grip for steering, with a lighter safety net.","Relaxed: more grip in corners, and lifting or braking always slows you enough to make the turn."][g.set_.help]}
 func _scale(d:int):
 	var c=g.cfg
