@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>APEX World Tour</title>
+<meta name="description" content="Five hypercars, six destinations. Every lap opens onto a new part of the world. Play in your browser.">
+<meta property="og:title" content="APEX World Tour">
+<meta property="og:description" content="Five hypercars, six destinations. Play in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="__SITE__thumbnail.jpg">
+<meta property="og:image:width" content="1920"><meta property="og:image:height" content="1080">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png">
+<style>
+html,body{margin:0;height:100%;background:#05070b;color:#f3f6fa;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#canvas{position:absolute;inset:0;display:block;outline:none;touch-action:none}
+#cover{position:absolute;inset:0;background:#05070b url(thumbnail.jpg) center/cover;display:flex;align-items:flex-end}
+#cover::before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(3,5,9,.94),rgba(3,5,9,.35) 45%,rgba(3,5,9,0) 75%)}
+#box{position:relative;width:min(760px,100%);box-sizing:border-box;padding:clamp(20px,5vw,64px)}
+p{margin:.3em 0;max-width:60ch;text-shadow:0 1px 6px #000}
+button{font-family:inherit;font-weight:700;font-size:clamp(20px,2vw,30px);line-height:1;margin:.7em 0 .5em;padding:.75em 1.8em;border:0;border-radius:6px;background:#ff3b30;color:#fff;cursor:pointer}
+button:focus-visible{outline:4px solid #fff;outline-offset:3px}
+button[disabled]{background:#3a4250;cursor:default}
+#bar{height:6px;border-radius:3px;background:rgba(255,255,255,.2);overflow:hidden;margin:.8em 0 .3em;visibility:hidden}
+#bar i{display:block;height:100%;width:0;background:#ff3b30}
+#note{min-height:1.5em}
+small,small a{color:#c3ccd8}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0">Your browser cannot show this game.</canvas>
+<div id="cover"><div id="box">
+<button id="go" autofocus>Play</button>
+<div id="bar"><i></i></div>
+<p id="note">The first visit downloads about __MB__ MB. After that it loads from your browser's cache.</p>
+<p><small>Keyboard: W or Up to accelerate, S or Down to brake, A/D or Left/Right to steer, Space for the handbrake. For a controller, press any button on it once the game opens. <a href="CREDITS.txt">Credits</a></small></p>
+</div></div>
+<script src="index.js"></script>
+<script>
+const M=__MANIFEST__;
+const $=i=>document.getElementById(i),note=t=>{$('note').textContent=t};
+let got=0;const total=[...M.wasm,...M.pck].reduce((a,f)=>a+f[1],0);
+function tick(n){got+=n;const p=Math.min(1,got/total);$('bar').firstElementChild.style.width=(p*100).toFixed(1)+'%';note(p<1?`Downloading ${(got/1e6).toFixed(0)} of ${(total/1e6).toFixed(0)} MB`:'Starting the engine. This can take up to a minute.')}
+const real=window.fetch.bind(window);
+async function part(f){ // one file, with retries
+  for(let k=0;;k++){ let n=0; try{const r=await real(f[0]);if(!r.ok)throw Error(f[0]+' '+r.status);const out=new Uint8Array(f[1]),rd=r.body.getReader();for(;;){const{done,value}=await rd.read();if(done)break;out.set(value,n);n+=value.length;tick(value.length)}if(n!==f[1])throw Error(f[0]+' incomplete');return out}
+    catch(e){tick(-n);if(k>=3)throw e;await new Promise(r=>setTimeout(r,800*(k+1)))} }
+}
+let live=0;const wait=[];
+async function limited(f){if(live>=4)await new Promise(r=>wait.push(r));live++;try{return await part(f)}finally{live--;const w=wait.shift();if(w)w()}}
+function joined(files){const jobs=files.map(limited);jobs.forEach(j=>j.catch(()=>{}));let i=0;return new ReadableStream({async pull(c){if(i>=jobs.length)return c.close();try{const b=await jobs[i];jobs[i++]=null;c.enqueue(b)}catch(e){c.error(e)}}})}
+window.fetch=(u,o)=>{const s=String(u&&u.url||u);
+  if(/index\.wasm(\?|$)/.test(s))return Promise.resolve(new Response(joined(M.wasm).pipeThrough(new DecompressionStream('gzip')),{headers:{'Content-Type':'application/wasm'}}));
+  if(/index\.pck(\?|$)/.test(s))return Promise.resolve(new Response(joined(M.pck),{headers:{'Content-Type':'application/octet-stream'}}));
+  return real(u,o)};
+const tv=/TV|Tizen|Web0S|webOS|BRAVIA|AFT|CrKey/i.test(navigator.userAgent);
+function lacking(){const m=[];if(typeof WebAssembly!=='object')m.push('WebAssembly');if(typeof DecompressionStream!=='function')m.push('DecompressionStream');try{if(!document.createElement('canvas').getContext('webgl2'))m.push('WebGL 2')}catch(e){m.push('WebGL 2')}return m}
+const miss=lacking();
+if(miss.length){$('go').disabled=true;note('This browser cannot run the game. It is missing: '+miss.join(', ')+'. Try an up-to-date Chrome, Edge, Firefox or Safari on a computer.')}
+$('go').onclick=()=>{
+  $('go').disabled=true;$('go').textContent='Loading';$('bar').style.visibility='visible';
+  if(tv&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{});
+  const e=new Engine({args:M.args,canvas:$('canvas'),canvasResizePolicy:2,executable:'index',mainPack:'index.pck',experimentalVK:false,focusCanvas:true,fileSizes:{'index.pck':M.pckSize,'index.wasm':M.wasmSize},gdextensionLibs:[]});
+  e.startGame().then(()=>{$('cover').remove();$('canvas').focus()},x=>{console.error(x);$('go').disabled=false;$('go').textContent='Reload';$('go').onclick=()=>location.reload();note('Loading failed: '+(x&&x.message||x))});
+};
+</script>
+</body>
+</html>

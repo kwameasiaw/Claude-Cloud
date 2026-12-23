@@ -192,13 +192,14 @@ func _multi(m:Mesh,mat:Material,xf:Array,cus:Array,end:float,cell:=128.0,begin:=
 	var g={}
 	for i in xf.size(): var k=Vector2i((xf[i].origin.x/cell) as int,(xf[i].origin.z/cell) as int); if not g.has(k): g[k]=PackedInt32Array()
 	for i in xf.size(): var k=Vector2i((xf[i].origin.x/cell) as int,(xf[i].origin.z/cell) as int); g[k].append(i)
-	var st=16 if cus.size()>0 else 12
+	var st=16 if cus.size()>0 else 12; var wc=lite and st==16; if wc: st=20 # the browser renderer needs instance colours whenever custom data is used
 	for k in g:
-		var ids=g[k]; var mm=MultiMesh.new(); mm.transform_format=MultiMesh.TRANSFORM_3D; mm.use_custom_data=cus.size()>0; mm.mesh=m; mm.instance_count=ids.size(); var o=Vector3.ZERO; for i in ids: o+=xf[i].origin
+		var ids=g[k]; var mm=MultiMesh.new(); mm.transform_format=MultiMesh.TRANSFORM_3D; mm.use_custom_data=cus.size()>0; mm.use_colors=lite and cus.size()>0; mm.mesh=m; mm.instance_count=ids.size(); var o=Vector3.ZERO; for i in ids: o+=xf[i].origin
 		o/=ids.size(); var b=PackedFloat32Array(); b.resize(ids.size()*st); var w=0
 		for i in ids:
 			var t:Transform3D=xf[i]; var B=t.basis; var d=t.origin-o; b[w]=B.x.x;b[w+1]=B.y.x;b[w+2]=B.z.x;b[w+3]=d.x;b[w+4]=B.x.y;b[w+5]=B.y.y;b[w+6]=B.z.y;b[w+7]=d.y;b[w+8]=B.x.z;b[w+9]=B.y.z;b[w+10]=B.z.z;b[w+11]=d.z
-			if st==16: var c:Color=cus[i]; b[w+12]=c.r;b[w+13]=c.g;b[w+14]=c.b;b[w+15]=c.a
+			if wc: var c:Color=cus[i]; for z in 4: b[w+12+z]=1.0; b[w+16+z]=c[z]
+			elif st==16: var c:Color=cus[i]; b[w+12]=c.r;b[w+13]=c.g;b[w+14]=c.b;b[w+15]=c.a
 			w+=st
 		mm.buffer=b; var x=MultiMeshInstance3D.new(); x.multimesh=mm; x.material_override=mat; x.position=o; x.layers=bit; x.visibility_range_end=end; x.visibility_range_begin=begin; x.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
 		x.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; if aabbm>0: x.extra_cull_margin=aabbm
@@ -278,6 +279,8 @@ func _seat(p:Vector3,yaw:float,s:float)->Transform3D:
 	var e=maxf(1.0,s*0.8); var nn=Vector3(th(p.x-e,p.z)-th(p.x+e,p.z),2.0*e,th(p.x,p.z-e)-th(p.x,p.z+e)).normalized(); var ax=Vector3.UP.cross(nn); var b=Basis(Vector3.UP,yaw).scaled(Vector3.ONE*s)
 	if ax.length()>0.01: b=Basis(ax.normalized(),Vector3.UP.angle_to(nn)*0.85)*b
 	var lo=minf(p.y,minf(minf(th(p.x-e,p.z),th(p.x+e,p.z)),minf(th(p.x,p.z-e),th(p.x,p.z+e)))); return Transform3D(b,Vector3(p.x,lerpf(p.y,lo,0.35)+s*0.10-s*0.25*(1.0-nn.y),p.z))
+## browser build (WebGL): no screen-space effects, simpler scaling
+static var lite:=RenderingServer.get_current_rendering_method()=="gl_compatibility"
 ## undergrowth beside the road: bushes, stones, grass blades and wild flowers
 const VERGE={"riviera":{"b":[["leaf_olive",0.34,Color(0.86,0.90,0.72)],["leaf_broad",0.24,Color(0.72,0.78,0.50)]],"st":0.20,"bl":1.0,"tint":Color(0.22,0.27,0.10),"dry":Color(0.44,0.38,0.21),"dk":0.52,"h":0.95,"fl":0.10,"pt":Color(0.62,0.35,0.70)},"alps":{"b":[["leaf_broad",0.22,Color(0.62,0.78,0.45)],["leaf_conifer",0.16,Color(0.85,0.95,0.80)]],"st":0.20,"bl":1.5,"tint":Color(0.12,0.22,0.045),"dry":Color(0.30,0.30,0.10),"dk":0.22,"h":1.05,"fl":0.26,"pt":Color(0.92,0.80,0.20)},"desert":{"b":[["leaf_olive",0.07,Color(0.95,0.85,0.60)]],"st":0.10,"bl":0.10,"tint":Color(0.34,0.30,0.12),"dry":Color(0.52,0.40,0.20),"dk":0.8,"h":1.1,"fl":0.0,"pt":Color.WHITE},"iceland":{"b":[],"st":0.55,"bl":0.55,"tint":Color(0.17,0.21,0.05),"dry":Color(0.34,0.30,0.13),"dk":0.45,"h":0.65,"fl":0.10,"pt":Color(0.42,0.30,0.75)},"sakura":{"b":[["leaf_broad",0.32,Color(0.60,0.76,0.42)],["leaf_sakura",0.12,Color(1.0,0.62,0.78)]],"st":0.14,"bl":1.6,"tint":Color(0.13,0.24,0.05),"dry":Color(0.33,0.32,0.12),"dk":0.18,"h":1.0,"fl":0.20,"pt":Color(0.95,0.90,0.88)}}
 func _verge():

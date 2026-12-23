@@ -19,6 +19,8 @@ func _ready():
 	if auto.has("start"): start_race()
 	else: to_menu()
 func _load():
+	if OS.has_feature("web"):
+		cfg.full=false; cfg.quality=0 if JavaScriptBridge.eval("/TV|Tizen|Web0S|webOS|BRAVIA|AFT|CrKey/i.test(navigator.userAgent)",true) else 1
 	var f=ConfigFile.new(); if f.load("user://apex.cfg")!=OK: return
 	for k in cfg: cfg[k]=f.get_value("cfg",k,cfg[k])
 	for k in set_: set_[k]=f.get_value("set",k,set_[k])
@@ -29,7 +31,7 @@ func save():
 	var f=ConfigFile.new(); for k in cfg: f.set_value("cfg",k,cfg[k])
 	for k in set_: f.set_value("set",k,set_[k])
 	f.set_value("best","laps",best); f.save("user://apex.cfg")
-func quit(): save(); get_tree().quit()
+func quit(): save(); if not OS.has_feature("web"): get_tree().quit()
 func _notification(w): if w==NOTIFICATION_WM_CLOSE_REQUEST: save()
 func apply_cfg(rebuild:=false):
 	var win=get_window()
@@ -43,6 +45,8 @@ func _vps()->Array:
 	for b in boxes: o.append(b.get_child(0))
 	return o
 func _vp(x:Viewport,s:float):
+	if RaceWorld.lite:
+		x.scaling_3d_mode=Viewport.SCALING_3D_MODE_BILINEAR; x.scaling_3d_scale=s; x.msaa_3d=Viewport.MSAA_2X if cfg.quality<2 else Viewport.MSAA_4X; x.mesh_lod_threshold=[3.0,2.0,1.2,0.8][cfg.quality]; x.positional_shadow_atlas_size=[1024,1024,2048,2048][cfg.quality]; RenderingServer.directional_shadow_atlas_set_size([1536,2048,3072,4096][cfg.quality],true); RenderingServer.directional_soft_shadow_filter_set_quality([1,1,2,2][cfg.quality]); return
 	x.scaling_3d_mode=Viewport.SCALING_3D_MODE_METALFX_SPATIAL if RenderingServer.get_current_rendering_driver_name()=="metal" else Viewport.SCALING_3D_MODE_FSR; x.scaling_3d_scale=s; x.fsr_sharpness=0.35; x.screen_space_aa=Viewport.SCREEN_SPACE_AA_SMAA if cfg.quality>0 else Viewport.SCREEN_SPACE_AA_FXAA; x.msaa_3d=Viewport.MSAA_DISABLED; x.use_debanding=true; x.mesh_lod_threshold=[2.5,1.6,1.0,0.7][cfg.quality]; x.positional_shadow_atlas_size=[1024,2048,2048,4096][cfg.quality]
 	RenderingServer.directional_shadow_atlas_set_size([2048,3072,4096,6144][cfg.quality],true); RenderingServer.directional_soft_shadow_filter_set_quality([1,2,3,3][cfg.quality]); RenderingServer.positional_soft_shadow_filter_set_quality([1,1,2,3][cfg.quality])
 # ---------------------------------------------------------------- worlds
@@ -123,7 +127,7 @@ func _clear():
 	for b in boxes: b.queue_free()
 	vis=[]; views=[]; huds=[]; boxes=[]; cars=[]; inps=[]
 	if ghost: ghost.queue_free(); ghost=null
-	get_viewport().msaa_3d=Viewport.MSAA_DISABLED
+	get_viewport().msaa_3d=Viewport.MSAA_DISABLED if not RaceWorld.lite else Viewport.MSAA_2X
 	if mcar: mcar.queue_free(); mcar=null
 	snd.clear(); atmos.split=false; get_viewport().disable_3d=false
 	for k in skid: skid[k].visible_instance_count=0; skn[k]=0

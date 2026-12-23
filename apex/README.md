@@ -69,3 +69,19 @@ If the picture is ever wrong or the app closes at launch, try the alternative gr
 ```bash
 open "/Applications/APEX World Tour.app" --args --rendering-driver vulkan
 ```
+
+## Browser version
+
+A lighter copy that runs in a web browser (WebGL 2), split into files under 10 MB for hosts such as Netlify. It needs the Godot web export templates.
+
+```bash
+tools/web_build.sh /tmp/apex-web-work
+```
+
+Output: `dist/apex-web/` and `dist/apex-web-netlify.zip`. To get a preview image when the link is shared, build with the site address:
+
+```bash
+SITE=https://your-site.netlify.app/ tools/web_build.sh /tmp/apex-web-work
+```
+
+`web/thumbnail.jpg` is made from a game render by `tools/thumbnail.py`.
