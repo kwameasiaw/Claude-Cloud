@@ -84,4 +84,4 @@ Output: `dist/apex-web/` and `dist/apex-web-netlify.zip`. To get a preview image
 SITE=https://your-site.netlify.app/ tools/web_build.sh /tmp/apex-web-work
 ```
 
-`web/thumbnail.jpg` is made from a game render by `tools/thumbnail.py`.
+`web/thumbnail.jpg` is the cover picture and link preview.
