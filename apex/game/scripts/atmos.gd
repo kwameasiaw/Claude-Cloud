@@ -16,11 +16,11 @@ func add_world(w:RaceWorld):
 	var dm=RaceWorld.smat("dome",{"vol":volume(),"noise2":RaceWorld.tex("tex/noise"),"haze":c.haze,"haze_tint":c.haze_tint,"city_glow":c.city,"steps":[26,34,44,56][quality],"size":float(N)}); var cr=ColorRect.new(); cr.material=dm; cr.size=Vector2(N,N); vp.add_child(cr); sm.set_shader_parameter("dome",vp.get_texture())
 	e.background_mode=Environment.BG_SKY; e.sky=Sky.new(); e.sky.sky_material=sm; e.sky.radiance_size=Sky.RADIANCE_SIZE_256; e.sky.process_mode=Sky.PROCESS_MODE_REALTIME
 	e.ambient_light_source=Environment.AMBIENT_SOURCE_SKY; e.reflected_light_source=Environment.REFLECTION_SOURCE_SKY; e.tonemap_mode=Environment.TONE_MAPPER_AGX; e.tonemap_white=6.0
-	e.glow_enabled=true; e.glow_intensity=0.55; e.glow_strength=1.0; e.glow_bloom=0.02; e.glow_hdr_threshold=1.6; e.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
+	e.glow_enabled=true; e.glow_intensity=0.65; e.glow_strength=1.0; e.glow_bloom=0.02; e.glow_hdr_threshold=1.6; e.glow_blend_mode=Environment.GLOW_BLEND_MODE_ADDITIVE
 	e.fog_enabled=true; e.fog_mode=Environment.FOG_MODE_EXPONENTIAL; e.fog_aerial_perspective=0.72; e.fog_sky_affect=0.0; e.fog_sun_scatter=0.12
 	e.ssao_enabled=quality>=1; e.ssao_radius=1.1; e.ssao_intensity=2.2; e.ssao_power=1.5; e.ssr_enabled=quality>=1; e.ssr_max_steps=[0,48,72,110][quality]; e.ssr_fade_in=0.12; e.ssr_fade_out=0.8; e.ssr_depth_tolerance=0.6
 	e.ssil_enabled=quality>=3; e.volumetric_fog_enabled=quality>=2 and not split; e.volumetric_fog_length=110.0; e.volumetric_fog_density=0.0; e.volumetric_fog_ambient_inject=0.25; e.volumetric_fog_anisotropy=0.55; e.volumetric_fog_sky_affect=0.0; e.volumetric_fog_temporal_reprojection_enabled=true
-	e.adjustment_enabled=true; e.adjustment_contrast=1.06; e.adjustment_saturation=1.12
+	e.adjustment_enabled=true; e.adjustment_contrast=1.10; e.adjustment_saturation=1.12
 	var sun=DirectionalLight3D.new(); sun.light_cull_mask=w.bit; sun.shadow_enabled=true; sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if quality>=1 and not split else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS; sun.directional_shadow_max_distance=[90,150,210,300][quality]; sun.directional_shadow_split_1=0.06; sun.directional_shadow_split_2=0.18; sun.directional_shadow_split_3=0.45; sun.directional_shadow_blend_splits=true; sun.shadow_bias=0.04; sun.shadow_normal_bias=1.2; sun.light_angular_distance=0.5; sun.sky_mode=DirectionalLight3D.SKY_MODE_LIGHT_ONLY; sun.shadow_caster_mask=w.bit
 	w.add_child(sun); envs[w.id]={"env":e,"sky":sm,"sun":sun,"w":w,"vp":vp,"dome":dm,"rect":cr,"row":0,"full":4,"tick":0}; return e
 func set_weather(k:String):
@@ -52,7 +52,7 @@ func _apply(o):
 	var sm:ShaderMaterial=o.sky; var dm:ShaderMaterial=o.dome; var N=o.vp.size.x; o.tick+=1
 	if o.full>0: o.full-=1; o.rect.position=Vector2.ZERO; o.rect.size=Vector2(N,N); dm.set_shader_parameter("off",Vector2.ZERO)
 	else: var hh=N/64; o.row=(o.row+hh)%N; o.rect.position=Vector2(0,o.row); o.rect.size=Vector2(N,hh); dm.set_shader_parameter("off",o.rect.position)
-	var cv=clampf(cover+c.cloud*(1.0-storm),0.0,1.0); var moon=Vector3(-s.x*0.8,0.62,-s.z*0.8-0.25).normalized(); var L:DirectionalLight3D=o.sun; var warm=Color(1.0,0.96,0.90).lerp(Color(1.0,0.60,0.33),smoothstep(0.32,0.02,el))
+	var cv=clampf(cover+c.cloud*(1.0-storm),0.0,1.0); var moon=Vector3(-s.x*0.8,0.62,-s.z*0.8-0.25).normalized(); var L:DirectionalLight3D=o.sun; var warm=Color(1.0,0.96,0.90).lerp(Color(1.0,0.56,0.27),smoothstep(0.32,0.02,el))
 	var ps={"sun_dir":s,"moon_dir":moon,"night":night,"coverage":cv,"storm":storm,"cloud_t":t*0.5+hour*30.0}
 	for k in ps: dm.set_shader_parameter(k,ps[k])
 	if o.tick%30==1 or o.full>0 or lightning>0.0 or o.get("lit",false):
@@ -64,4 +64,4 @@ func _apply(o):
 	L.light_volumetric_fog_energy=lerpf(1.2,2.6,smoothstep(0.35,0.03,el)); L.light_energy+=lightning*2.5
 	var fd=c.fog*(1.0+2.2*storm+5.0*rain+0.8*smoothstep(0.3,0.0,absf(el))); e.fog_density=fd; var fc=Color(0.55,0.66,0.80).lerp(Color(0.80,0.52,0.36),smoothstep(0.28,0.02,el)).lerp(Color(0.44,0.47,0.50),storm); fc=fc.lerp(Color(0.020,0.028,0.050)+c.city*0.05,night); e.fog_light_color=fc; e.fog_light_energy=lerpf(0.75,1.0,night)*(1.0-0.45*storm*(1.0-night)); e.fog_sun_scatter=0.16*day*(1.0-storm)
 	e.volumetric_fog_density=0.0008+0.0035*smoothstep(0.35,0.02,absf(el))*(1.0-storm)+0.010*rain+0.0022*night; e.volumetric_fog_albedo=Color(0.9,0.92,0.95)
-	e.ambient_light_sky_contribution=1.0; e.ambient_light_energy=lerpf(1.0,float(c.get("amb",1.5)),night)*(1.0+0.9*storm*night+0.35*night); e.tonemap_exposure=lerpf(lerpf(1.0,1.55,smoothstep(0.30,0.0,el)),1.45,night)*lerpf(1.0,1.95,storm*(1.0-night)); e.adjustment_saturation=lerpf(1.24,1.04,storm*0.7)
+	e.ambient_light_sky_contribution=1.0; e.ambient_light_energy=lerpf(1.0,float(c.get("amb",1.5)),night)*(1.0+0.9*storm*night+0.35*night); e.tonemap_exposure=lerpf(lerpf(1.0,1.55,smoothstep(0.30,0.0,el)),1.45,night)*lerpf(1.0,1.95,storm*(1.0-night)); e.adjustment_saturation=lerpf(1.10,0.98,storm*0.7)

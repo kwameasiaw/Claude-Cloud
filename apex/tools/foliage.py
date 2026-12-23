@@ -52,14 +52,15 @@ def conifer(name,cols):
             px,py=nx,ny
     fin(im,name)
 conifer('leaf_conifer',[(46,74,42),(54,86,48),(38,64,40),(66,96,52)]); conifer('leaf_cypress',[(40,62,32),(52,76,38),(34,52,30)])
-# palm frond
+# palm frond: separate, drooping leaflets with daylight between them
 im=Image.new('RGBA',(S,S),(0,0,0,0)); d=ImageDraw.Draw(im); 
-for j in range(150):
-    t=j/150
+for j in range(46):
+    t=j/46
     for sg in(-1,1):
-        y=S-30-t*(S-120); L=math.sin(math.pi*min(1,t*.92+.10))**.6*S*.43; a=-(.55+.55*t)+R.normal(0,.05); x=S/2; c,s=math.cos(a)*sg,math.sin(a); k=R.uniform(.75,1.15); w=9; 
-        P=[(x,y-w),(x+c*L*.5,y+s*L*.5-w),(x+c*L,y+s*L+L*.16),(x+c*L*.5,y+s*L*.5+w),(x,y+w)]; d.polygon(P,fill=shade((92,116,50),k)); d.line([P[0],P[2]],fill=shade((128,146,72),k),width=2)
-d.line([(S/2,S),(S/2,60)],fill=(150,138,84,255),width=20); fin(im,'leaf_palm')
+        y=S-60-t*(S-150)+R.uniform(-8,8); L=math.sin(math.pi*min(1,t*.90+.12))**.55*S*.44*R.uniform(.88,1.06); a=-(.42+.62*t)+R.normal(0,.07); x=S/2; c,s=math.cos(a)*sg,math.sin(a); k=R.uniform(.70,1.2); w=13*(1-.35*t); dr=L*R.uniform(.10,.26)
+        U=np.linspace(0,1,9); W=w*np.sin(np.pi*np.minimum(1,U*.86+.14))**.7; P=[(x+c*L*u,y+s*L*u+dr*u*u-v) for u,v in zip(U,W)]+[(x+c*L*u,y+s*L*u+dr*u*u+v) for u,v in zip(U[::-1],W[::-1])]
+        d.polygon(P,fill=shade((92,116,50) if R.random()>.06 else (150,132,74),k)); d.line([(x+c*L*u,y+s*L*u+dr*u*u) for u in U],fill=shade((132,150,78),k),width=3)
+d.line([(S/2,S),(S/2,60)],fill=(150,138,84,255),width=16); fin(im,'leaf_palm')
 # grass tufts
 def tuft(name,cols,seed=False):
     im=Image.new('RGBA',(S,S),(0,0,0,0)); d=ImageDraw.Draw(im); n=230

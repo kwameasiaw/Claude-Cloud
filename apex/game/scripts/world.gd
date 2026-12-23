@@ -256,18 +256,18 @@ static func _roof()->ArrayMesh:
 func _grass():
 	if cfg.gdens<=0.0 or q<0.35: return
 	var v=PackedVector3Array(); var uv=PackedVector2Array(); var no=PackedVector3Array(); var ix=PackedInt32Array()
-	for k in 2:
-		var d=Vector3(cos(k*1.57+0.3),0,sin(k*1.57+0.3))*0.30; var o=v.size(); for c in [[-1,0],[1,0],[1,1],[-1,1]]: v.append(d*c[0]+Vector3(0,c[1]*0.44-0.03,0)); uv.append(Vector2(c[0]*0.5+0.5,1-c[1])); no.append(Vector3.UP)
+	for k in 3:
+		var d=Vector3(cos(k*1.047+0.3),0,sin(k*1.047+0.3))*0.27; var o=v.size(); for c in [[-1,0],[1,0],[1,1],[-1,1]]: v.append(d*c[0]+Vector3(0,c[1]*0.44-0.03,0)); uv.append(Vector2(c[0]*0.5+0.5,1-c[1])); no.append(Vector3.UP)
 		ix.append_array([o,o+2,o+1,o,o+3,o+2])
-	var gm=mesh(v,no,uv,PackedColorArray(),ix); var rg=RandomNumberGenerator.new(); rg.seed=7; var xf=[]; var per=int(26*cfg.gdens*q)+1; var pr=clampf(cfg.gdens*q*1.2,0.05,1.0)
+	var gm=mesh(v,no,uv,PackedColorArray(),ix); var rg=RandomNumberGenerator.new(); rg.seed=7; var xf=[]; var per=int(44*cfg.gdens*q)+1; var pr=clampf(cfg.gdens*q*1.2,0.05,1.0)
 	for c in n:
 		if mini(c,n-c)<48: continue
 		for sd in [-1.0,1.0]:
 			var b=br[c] if sd>0 else bl[c]
 			for k in per:
 				if rg.randf()>pr: continue
-				var x=b-1.0+pow(rg.randf(),1.5)*17.0; var p=rp(c,sd*x)+T[c]*rg.randf_range(-1,1); var t=th(p.x,p.z); p.y=lerpf(p.y-0.08,t,smoothstep(b+2.8,b+7.0,x)); if sea!=null and p.y<float(sea)+1.5: continue
-				xf.append(Transform3D(Basis(Vector3.UP,rg.randf()*TAU).scaled(Vector3.ONE*rg.randf_range(0.5,1.35)),p))
+				var x=b-1.0+pow(rg.randf(),1.35)*21.0; var p=rp(c,sd*x)+T[c]*rg.randf_range(-1,1); var t=th(p.x,p.z); p.y=lerpf(p.y-0.08,t,smoothstep(b+2.8,b+7.0,x)); if sea!=null and p.y<float(sea)+1.5: continue
+				xf.append(Transform3D(Basis(Vector3.UP,rg.randf()*TAU).scaled(Vector3(1.7,rg.randf_range(0.6,1.2),1.7)*rg.randf_range(0.45,1.15)*(0.55 if x<b+0.4 else 1.0)),p))
 	_multi(gm,smat("grass",{"tex":tex("tex/"+cfg.grass),"tint":cfg.gtint,"fade":80.0*q}),xf,[],100.0*q,48.0,0.0,false)
 func _gate():
 	var z0=-42; var z1=42; var hw=8.35; var v=PackedVector3Array(); var no=PackedVector3Array(); var uv=PackedVector2Array(); var ix=PackedInt32Array(); var A=[]; var g=20

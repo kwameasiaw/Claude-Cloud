@@ -9,6 +9,7 @@ void vertex(){
 }
 void fragment(){
 	vec4 t=texture(tex,UV); vec2 ts=vec2(textureSize(tex,0)); vec2 dx=dFdx(UV)*ts,dy=dFdy(UV)*ts; float lod=0.5*log2(max(max(dot(dx,dx),dot(dy,dy)),1.0)); float a=t.a*(1.0+max(lod,0.0)*0.28); if(a<0.45) discard;
-	vec3 c=t.rgb*tint*mix(vec3(0.82,0.86,0.75),vec3(1.12,1.08,0.95),rnd); c*=COLOR.r; c=mix(c,vec3(0.85,0.9,0.96),snow*smoothstep(0.1,0.7,wn.y)*0.85);
-	ALBEDO=c*mix(1.0,0.72,g_wet); NORMAL=normalize(vn); ROUGHNESS=mix(0.72,0.40,g_wet); SPECULAR=0.25; AO=COLOR.r; AO_LIGHT_AFFECT=0.4; BACKLIGHT=c*trans*vec3(1.1,1.15,0.6);
+	vec3 mean=textureLod(tex,vec2(0.5,0.45),6.0).rgb; t.rgb=max(t.rgb,mean*0.80); t.rgb=mix(t.rgb,mean,clamp(lod*0.16,0.0,0.45)); // no black rims round leaf clumps, softer with distance
+	vec3 c=t.rgb*tint*mix(vec3(0.82,0.86,0.75),vec3(1.12,1.08,0.95),rnd); c*=mix(COLOR.r,1.0,0.25); c=mix(c,vec3(0.85,0.9,0.96),snow*smoothstep(0.1,0.7,wn.y)*0.85);
+	c*=0.78+0.44*clamp(wn.y*0.5+0.5,0.0,1.0); ALBEDO=c*mix(1.0,0.72,g_wet); NORMAL=normalize(vn); ROUGHNESS=mix(0.72,0.40,g_wet); SPECULAR=0.25; AO=COLOR.r; AO_LIGHT_AFFECT=0.25; BACKLIGHT=c*trans*vec3(1.1,1.15,0.6);
 }

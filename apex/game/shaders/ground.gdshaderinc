@@ -14,7 +14,7 @@ void ground(vec3 wp,vec3 N,float dist,out vec3 al,out vec3 no,out float ro,out f
 	vec2 uv=(wp.xz+world_size*0.5)/world_size; vec3 sp=texture(splat,uv).rgb; float far=smoothstep(25.0,260.0,dist);
 	float n1=texture(g_noise,wp.xz*0.0061).r,n2=texture(g_noise,wp.xz*0.043+0.3).r; em=vec3(0.0);
 	vec3 aa,ab; vec4 na,nb; two(a_a,a_n,wp.xz,scales.x,far,aa,na); two(b_a,b_n,wp.xz,scales.y,far,ab,nb); aa*=tint_a; ab*=tint_b;
-	float w=smoothstep(0.35,0.65,sp.r+(nb.a-na.a)*0.35+(n2-0.5)*0.4); al=mix(aa,ab,w); vec4 nr=mix(na,nb,w); vec3 up=vec3((nr.x-0.5)*2.0,0.0,(nr.y-0.5)*-2.0);
+	float w=smoothstep(0.35,0.65,sp.r+(nb.a-na.a)*0.35+(n2-0.5)*0.4); al=mix(aa,ab,w); vec4 nr=mix(na,nb,w); float fine=texture(g_noise,wp.xz*0.61).r,mid=texture(g_noise,wp.zx*0.137+0.4).r; al*=mix(vec3(0.62,0.66,0.60),vec3(1.30,1.22,1.12),smoothstep(0.25,0.75,fine*0.5+mid*0.5)); al=mix(al,vec3(dot(al,vec3(0.32,0.56,0.12)))*vec3(1.16,1.03,0.66),0.42*smoothstep(0.52,0.74,mid*0.55+n1*0.45)); vec3 up=vec3((nr.x-0.5)*2.0,0.0,(nr.y-0.5)*-2.0);
 	if(ripple>0.0){ float ph=wp.x*2.1+wp.z*3.4+(n2-0.5)*9.0+(n1-0.5)*22.0; float am=(1.0-smoothstep(20.0,120.0,dist))*ripple; up+=vec3(0.52,0.0,0.85)*cos(ph)*0.22*am; al*=1.0+0.07*sin(ph)*am; }
 	float s=smoothstep(0.35,0.65,sp.b+(n2-0.5)*0.5); if(s>0.01){ vec3 x=texture(s_a,wp.xz/scales.w).rgb*tint_s; vec4 y=texture(s_n,wp.xz/scales.w); al=mix(al,x,s); nr=mix(nr,y,s); up=mix(up,vec3((y.x-0.5)*2.0,0.0,(y.y-0.5)*-2.0),s); }
 	float r=smoothstep(0.30,0.62,sp.g+(n2-0.5)*0.35);

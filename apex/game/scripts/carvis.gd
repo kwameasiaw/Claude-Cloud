@@ -1,6 +1,8 @@
 class_name CarVis extends Node3D
 ## Visual car: materials, wheels, lights, tyre smoke, spray, sparks
 var key:String; var w:=[]; var cal:=[]; var body:Node3D; var tail:StandardMaterial3D; var drl:StandardMaterial3D; var heads:=[]; var brakeL:OmniLight3D; var paintm:ShaderMaterial; var smoke:GPUParticles3D; var spray:GPUParticles3D; var sparks:GPUParticles3D; var flame:GPUParticles3D; var bit:=1; var blob:MeshInstance3D; var ghost:=false; var wy:=0.345; var wyr:=0.36; var _sm:=[]
+var glassm:ShaderMaterial; var tyrem:=[]; var discm:ShaderMaterial; var _heat:=0.0; var _dw:=""
+const ROOF={"jesko":1.21,"huracan":1.16,"porsche":1.30,"f80":1.138,"chiron":1.212}
 static var shared:={}
 static func std(k:String,al:Color,me:float,ro:float,ex:={})->StandardMaterial3D:
 	if shared.has(k): return shared[k]
@@ -12,6 +14,7 @@ static func make(k:String,paint_i:=0,b:=1,player:=true,is_ghost:=false)->CarVis:
 	v.paintm=RaceWorld.smat("paint"); v.set_paint(paint_i)
 	v.tail=StandardMaterial3D.new(); v.tail.albedo_color=Color(0.25,0.0,0.0); v.tail.emission_enabled=true; v.tail.emission=Color(1.0,0.02,0.01); v.tail.roughness=0.2; v.drl=StandardMaterial3D.new(); v.drl.albedo_color=Color(0.9,0.95,1); v.drl.emission_enabled=true; v.drl.emission=Color(0.85,0.93,1.0); v.drl.emission_energy_multiplier=3.0
 	var p2=v.paintm.duplicate(); if k=="chiron": p2.set_shader_parameter("paint",Color("0a1230")); p2.set_shader_parameter("pearl",Color("2a4a9a"))
+	v.glassm=RaceWorld.smat("glass",{"roof":ROOF[k],"trim":sp.cal if k!="huracan" else Color(0.10,0.30,0.06),"helmet":[Color(0.92,0.92,0.94),Color(0.95,0.75,0.05),Color(0.75,0.05,0.05),Color(0.05,0.18,0.55),Color(0.03,0.03,0.035)][(paint_i*3+D.CARS.find(k))%5]}); v.tyrem=[RaceWorld.smat("tyre",{"radius":sp.rf}),RaceWorld.smat("tyre",{"radius":sp.rr})]; v.discm=RaceWorld.smat("disc")
 	v.set_meta("p2",p2); var cm=RaceWorld.smat("carbon"); var gm=RaceWorld.smat("ghost") if is_ghost else null; var calm=StandardMaterial3D.new(); calm.albedo_color=sp.cal; calm.roughness=0.3; calm.clearcoat_enabled=true; calm.metallic=0.2
 	for mi in g.find_children("*","MeshInstance3D",true,false):
 		for i in mi.mesh.get_surface_count():
@@ -26,16 +29,16 @@ static func make(k:String,paint_i:=0,b:=1,player:=true,is_ghost:=false)->CarVis:
 				"caliper": m=calm
 				"black": m=std("black",Color(0.012,0.012,0.013),0.0,0.22,{"clearcoat_enabled":true})
 				"dark": m=std("dark",Color(0.015,0.015,0.016),0.0,0.75)
-				"glass": m=std("glass",Color(0.008,0.010,0.012),0.0,0.03,{"metallic_specular":0.9,"clearcoat_enabled":true})
+				"glass": m=v.glassm
 				"lens": m=std("lens",Color(0.8,0.9,1.0,0.16),0.0,0.02,{"transparency":1,"metallic_specular":0.9})
 				"lampin": m=std("lampin",Color(0.55,0.57,0.6),0.9,0.25)
 				"tailglass": m=std("tailglass",Color(0.10,0.004,0.004),0.0,0.05,{"clearcoat_enabled":true})
 				"metal": m=std("metal",Color(0.62,0.62,0.64),1.0,0.28)
 				"accent": m=std("accent",Color(0.75,0.02,0.02),0.1,0.3,{"clearcoat_enabled":true})
-				"tyre": m=std("tyre",Color(0.018,0.018,0.019),0.0,0.82)
+				"tyre": m=v.tyrem[0 if String(mi.name).contains("_F") else 1]
 				"rim": m=std("rim",Color(0.52,0.53,0.55),1.0,0.24)
 				"rim2": m=std("rim2",Color(0.035,0.035,0.038),0.8,0.30,{"clearcoat_enabled":true})
-				"disc": m=std("disc",Color(0.30,0.30,0.31),0.8,0.42)
+				"disc": m=v.discm
 				"plate": m=std("plate",Color(0.75,0.75,0.72),0.0,0.45)
 				"badge": m=std("badge",Color(0.85,0.70,0.15),0.6,0.3)
 				"bronze": m=std("bronze",Color(0.45,0.30,0.16),1.0,0.32)
@@ -85,6 +88,11 @@ func sync(c:RCar,x:Transform3D,night:float,wet:float,light:Color,near:bool):
 	for i in 4:
 		var st=c.delta if i<2 else 0.0; var B=Basis(Vector3.UP,st); var o=w[i].position; w[i].transform=Transform3D(B*Basis(Vector3.RIGHT,-c.roll_a[i]),o); cal[i].transform=Transform3D(B,cal[i].position)
 	var on=night>0.12 or wet>0.6; var bk=c.brk>0.05 and c.gear>0 or c.locked; tail.emission_energy_multiplier=(9.0 if bk else (2.6 if on else 0.9)); drl.emission_energy_multiplier=lerpf(2.2,7.0,night)
+	var sn=clampf(absf(c.vx)/28.0,0,1); _heat=clampf(_heat+(c.brk*clampf(c.speed/50.0,0,1)*0.030-0.006-_heat*0.004),0,1)
+	if near: tyrem[0].set_shader_parameter("spin",sn); tyrem[1].set_shader_parameter("spin",sn); discm.set_shader_parameter("spin",sn); discm.set_shader_parameter("heat",_heat)
+	if _dw!=c.world.id: # road film picks up the colour of the place
+		_dw=c.world.id
+		for pm in [paintm,get_meta("p2")]: pm.set_shader_parameter("dirt",0.30+0.55*float(c.world.cfg.dust)); pm.set_shader_parameter("dirt_col",light)
 	for l in heads: l.visible=on and near; l.light_energy=lerpf(12.0,70.0,night)
 	brakeL.visible=near and on; brakeL.light_energy=0.35*(2.6 if bk else 0.7)
 	for m in _sm: m.emission_enabled=false

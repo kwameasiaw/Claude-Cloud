@@ -9,7 +9,7 @@ float aa(float e,float x){ float f=fwidth(x)*0.8; return smoothstep(-f,f,e-x); }
 void fragment(){
 	float x=UV.x,s=UV.y; float hw=col.g*20.0; float dist=-VERTEX.z; float far=smoothstep(20.0,160.0,dist);
 	vec2 p=vec2(x,s); vec3 al=texture(a_a,p/3.0).rgb; vec4 nr=texture(a_n,p/3.0); vec3 mac=texture(a_a,p.yx/17.0).rgb; float n1=texture(g_noise,wp.xz*0.013).r,n2=texture(g_noise,wp.xz*0.07).r,n3=texture(g_noise,p*vec2(0.09,0.008)).r;
-	vec3 mean=textureLod(a_a,vec2(0.5),9.0).rgb; float ck=smoothstep(0.62,0.30,dot(al,vec3(0.33))/dot(mean,vec3(0.33))); al=mix(al,mean*0.80,ck*0.95); al=mix(al,mean,far*0.7+0.12); al*=(0.75+0.5*n1)*(0.8+0.4*n3)*tint*0.74; float ro=mix(0.78,0.96,nr.z);
+	vec3 mean=textureLod(a_a,vec2(0.5),9.0).rgb; float ck=smoothstep(0.62,0.30,dot(al,vec3(0.33))/dot(mean,vec3(0.33))); float cz=smoothstep(0.56,0.70,texture(g_noise,wp.xz*0.0047+0.21).r+0.25*n2); al=mix(al,mean*mix(0.92,0.62,cz),ck*0.95); al*=0.86+0.28*texture(g_noise,p*0.83).r; al=mix(al,mean,far*0.7+0.12); al*=(0.75+0.5*n1)*(0.8+0.4*n3)*tint*0.74; float ro=mix(0.78,0.96,nr.z);
 	// repair patches
 	float pc=step(0.86,h21(floor(vec2((x+hw)/3.2,s/11.0))))*step(0.12,fract(s/11.0)); al*=mix(1.0,0.72,pc*0.7);
 	// rubbered racing line + twin wheel tracks
@@ -23,7 +23,7 @@ void fragment(){
 		if(z>6.0&&z<74.0){ float side=x>0.0?1.0:0.0; float k=mod(z-6.0-side*6.0,12.0); float lx=abs(abs(x)-2.8); grid=max(step(k,0.18)*step(lx,1.25),step(abs(lx-1.2),0.07)*step(k,2.2)); }
 	}
 	float mk=clamp(max(max(edge,dash),grid)*mix(0.55,0.95,wear),0.0,1.0); vec3 mc=mix(vec3(0.80),centre_col*0.85,dash); al=mix(al,mc,mk); ro=mix(ro,0.55,mk);
-	vec3 up=vec3((nr.x-0.5)*2.0,0.0,(nr.y-0.5)*-2.0)*(1.0-far*0.8)*(1.0-mk*0.6)*(1.0-ck*0.8);
+	vec3 up=vec3((nr.x-0.5)*2.0,0.0,(nr.y-0.5)*-2.0)*(1.0-far*0.8)*(1.0-mk*0.6)*(1.0-ck*0.8)*(1.0-0.5*smoothstep(4.0,22.0,dist));
 	// water: film everywhere, puddles in ruts and low spots
 	float rut=tr*0.20; float low=n1*0.55+n2*0.30+rut+(0.5-nr.a)*0.30; float pd=smoothstep(0.62,0.72,low+g_puddle*0.34)*g_puddle; float film=g_wet;
 	al*=mix(1.0,0.46,film); ro=mix(ro,0.24+0.18*nr.a,film*0.92); ro=mix(ro,0.02,pd); al*=mix(1.0,0.62,pd); up*=mix(1.0,0.35,film)*(1.0-pd);
