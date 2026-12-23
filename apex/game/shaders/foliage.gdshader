@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled,depth_prepass_alpha,diffuse_lambert_wrap,specular_schlick_ggx;
+render_mode cull_disabled,diffuse_lambert_wrap,specular_schlick_ggx;
 #include "res://shaders/common.gdshaderinc"
 uniform sampler2D tex:source_color,filter_linear_mipmap_anisotropic,repeat_disable; uniform vec3 tint:source_color=vec3(1.0); uniform float trans=0.5; uniform float snow=0.0;
 varying vec3 vn; varying float rnd; varying vec3 wn;

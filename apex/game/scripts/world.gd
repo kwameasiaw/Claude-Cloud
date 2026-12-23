@@ -5,6 +5,16 @@ var P:=PackedVector3Array(); var T:=PackedVector3Array(); var R:=PackedVector3Ar
 var bank:=PackedFloat32Array(); var wd:=PackedFloat32Array(); var bl:=PackedFloat32Array(); var br:=PackedFloat32Array(); var ln:=PackedFloat32Array(); var kl:=PackedFloat32Array(); var kk:=PackedFloat32Array(); var gr:=PackedFloat32Array()
 var hb:PackedByteArray; var hsize:=2048; var HR:=900.0; var HB:=-60.0; const HALF:=2048.0
 var lamps:=PackedVector3Array(); var mats:=[]; var next_label:Label3D; var portal_mat:ShaderMaterial; var q:=1.0
+## racing line ribbon, coloured by where the car must brake
+var guide:MeshInstance3D
+func make_guide(prof:PackedFloat32Array):
+	if guide: guide.queue_free()
+	var v=PackedVector3Array(); var no=PackedVector3Array(); var col=PackedColorArray(); var ix=PackedInt32Array(); var uv=PackedVector2Array()
+	for c in n:
+		var d=prof[(c+4)%n]-prof[c]; var g=clampf(0.5+d*0.22,0,1); var k=Color(1.0,0.08,0.05).lerp(Color(1.0,0.75,0.05),clampf(g*2,0,1)).lerp(Color(0.05,0.95,0.45),clampf(g*2-1,0,1)); if prof[c]>70 and d>-1: k=Color(0.05,0.95,0.45)
+		for e in [-0.28,0.28]: v.append(rp(c,ln[c]+e,0.03)); no.append(Vector3.UP); col.append(k); uv.append(Vector2(e,c*step))
+	for c in n-1: var o=c*2; ix.append_array([o,o+2,o+1,o+1,o+2,o+3])
+	guide=_mi(mesh(v,no,uv,col,ix),smat("guide"),false)
 static var tex_cache:={}
 static func tex(p:String)->Texture2D:
 	if not tex_cache.has(p): tex_cache[p]=load("res://assets/"+p+".webp")
@@ -50,11 +60,13 @@ static func mesh(v:PackedVector3Array,no:PackedVector3Array,uv:PackedVector2Arra
 	if uv.size()>0: a[4]=uv
 	a[12]=ix; var m=ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a); return m
 func ground_mat(sh:String,extra:={})->ShaderMaterial:
-	var c=cfg; var p={"splat":tex("worlds/"+id+"_s"),"scales":c.scales,"tint_a":c.tint_a,"tint_b":c.tint_b,"tint_r":c.tint_r,"sea":float(sea) if sea!=null else -1000.0,"lava_glow":c.get("lava",0.0),"sparkle":1.0 if id=="alps" else 0.0}
+	var c=cfg; var p={"splat":tex("worlds/"+id+"_s"),"scales":c.scales,"tint_a":c.tint_a,"tint_b":c.tint_b,"tint_r":c.tint_r,"tint_s":c.get("tint_s",Color(1,1,1)),"ripple":1.0 if id=="desert" else 0.0,"sea":float(sea) if sea!=null else -1000.0,"lava_glow":c.get("lava",0.0),"sparkle":1.0 if id=="alps" else 0.0}
 	for k in [["a","ta"],["b","tb"],["r","tr"],["s","ts"]]: p[k[0]+"_a"]=tex("tex/"+c[k[1]]+"_a"); p[k[0]+"_n"]=tex("tex/"+c[k[1]]+"_n")
 	p.merge(extra); return smat(sh,p)
 func build(quality:float):
-	q=quality; _terrain(); _far(); _road(); _barriers(); _gate(); _objects(); _grass(); _lamps(); _signs()
+	q=quality; for f in steps(): f.call()
+func steps()->Array: return [_terrain,_far,_road,_barriers,_gate,_objects,_grass,_lamps,_signs,_sea]
+func _sea():
 	if sea!=null:
 		var pm=PlaneMesh.new(); pm.size=Vector2(36000,36000); pm.subdivide_width=8; pm.subdivide_depth=8; var w=_mi(pm,smat("water",{"deep":cfg.get("deep",Color(0,0.05,0.08)),"shallow":cfg.get("shallow",Color(0,0.2,0.2)),"amp":0.45 if id=="sakura" else 1.0}),false); w.position.y=sea
 func _terrain():
@@ -127,7 +139,7 @@ func _road():
 		for sd in [-1.0,1.0]:
 			var h=wd[c]*0.5; var cc=Color(0.78,0.03,0.03) if (c/1)%2==0 else Color(0.88,0.88,0.86); var o=v.size()
 			for e in [[c,h-0.05,0.004],[c,h+0.55,0.055],[c,h+1.0,0.0],[d,h-0.05,0.004],[d,h+0.55,0.055],[d,h+1.0,0.0]]: v.append(rp(e[0],sd*e[1],e[2])); no.append(Vector3.UP); col.append(cc)
-			ix.append_array([o,o+3,o+1,o+1,o+3,o+4,o+1,o+4,o+2,o+2,o+4,o+5] if sd<0 else [o,o+1,o+3,o+1,o+4,o+3,o+1,o+2,o+4,o+2,o+5,o+4])
+			ix.append_array([o,o+3,o+1,o+1,o+3,o+4,o+1,o+4,o+2,o+2,o+4,o+5] if sd>0 else [o,o+1,o+3,o+1,o+4,o+3,o+1,o+2,o+4,o+2,o+5,o+4])
 	if ix.size()>0:
 		var km=StandardMaterial3D.new(); km.vertex_color_use_as_albedo=true; km.vertex_color_is_srgb=true; km.roughness=0.55; km.cull_mode=BaseMaterial3D.CULL_DISABLED; _mi(mesh(v,no,PackedVector2Array(),col,ix),km,false)
 func _barriers():
@@ -203,7 +215,7 @@ func _objects():
 				var L=lod_meshes("res://assets/props/rock%d.glb"%v); _multi(L[0],rm,xf,[],80.0*q,96.0); _multi(L[1],rm,xf,[],700.0,96.0,80.0*q)
 		elif kind=="tower":
 			var xf=[]; var cu=[]; for i in X.size(): xf.append(Transform3D(Basis(Vector3.UP,X[i][2])*Basis.from_scale(Vector3(E[i][0],X[i][1],E[i][1])),X[i][0])); cu.append(Color(E[i][2],0,0,0))
-			var bm=BoxMesh.new(); bm.size=Vector3.ONE; bm=_unit_box(); _multi(bm,smat("facade",{"style":1.0 if id=="desert" else 0.0,"wall_a":tex("tex/concrete_a")}),xf,cu,20000.0,320.0)
+			var bm=BoxMesh.new(); bm.size=Vector3.ONE; bm=_unit_box(); _multi(bm,smat("facade",{"style":1.0 if id=="desert" else 0.0,"wall_a":tex("tex/concrete_a"),"signs":tex("tex/signs")}),xf,cu,20000.0,320.0)
 		elif kind in ["villa","chalet","minka"]:
 			var bx=[]; var cu=[]; var rf=[]
 			for i in X.size():
@@ -217,14 +229,14 @@ func _objects():
 				var w=lerpf(74.0,9.0,pow(k/25.0,0.72)); var h=34.0
 				for r in 3: bs.append(Transform3D(Basis(Vector3.UP,r*TAU/3.0)*Basis.from_scale(Vector3(w*(1.0 if (k+r)%3 else 0.82),h,w*0.36)),p+Vector3(0,y,0))); cu.append(Color(0.33,0,0,0))
 				y+=h*(0.93 if k<22 else 0.7)
-			_multi(_unit_box(),smat("facade",{"style":1.0,"wall_a":tex("tex/concrete_a")}),bs,cu,30000.0,2000.0); var cy=CylinderMesh.new(); cy.top_radius=0.4; cy.bottom_radius=3.5; cy.height=150; cy.radial_segments=8; var sm=StandardMaterial3D.new(); sm.metallic=0.9; sm.roughness=0.3; sm.albedo_color=Color(0.7,0.72,0.75); _mi(cy,sm).position=p+Vector3(0,y+70,0)
+			_multi(_unit_box(),smat("facade",{"style":1.0,"wall_a":tex("tex/concrete_a"),"signs":tex("tex/signs")}),bs,cu,30000.0,2000.0); var cy=CylinderMesh.new(); cy.top_radius=0.4; cy.bottom_radius=3.5; cy.height=150; cy.radial_segments=8; var sm=StandardMaterial3D.new(); sm.metallic=0.9; sm.roughness=0.3; sm.albedo_color=Color(0.7,0.72,0.75); _mi(cy,sm).position=p+Vector3(0,y+70,0)
 		elif kind=="tokyotower":
 			var p=X[0][0]; var mt=StandardMaterial3D.new(); mt.albedo_color=Color(0.85,0.16,0.04); mt.roughness=0.5; mt.emission_enabled=true; mt.emission=Color(1.0,0.28,0.05); mt.emission_energy_multiplier=0.0; set_meta("tt",mt); var bs=[]; var wf=func(y): return 42.0*pow(1.0-y/255.0,1.7)+3.5
 			var seg=func(A:Vector3,B:Vector3,w:float): var d=B-A; bs.append(Transform3D(Basis.looking_at(d.normalized(),Vector3.FORWARD if absf(d.normalized().y)>0.98 else Vector3.UP)*Basis.from_scale(Vector3(w,w,d.length())),(A+B)*0.5+p))
 			for k in 22:
 				var y0=k*11.0; var y1=y0+11.0; var a0=wf.call(y0); var a1=wf.call(y1); var c0=[Vector3(-a0,y0,-a0),Vector3(a0,y0,-a0),Vector3(a0,y0,a0),Vector3(-a0,y0,a0)]; var c1=[Vector3(-a1,y1,-a1),Vector3(a1,y1,-a1),Vector3(a1,y1,a1),Vector3(-a1,y1,a1)]
 				for s in 4: seg.call(c0[s],c1[s],lerpf(2.6,0.9,k/22.0)); seg.call(c0[s],c1[(s+1)%4],0.6); seg.call(c0[(s+1)%4],c1[s],0.6); seg.call(c1[s],c1[(s+1)%4],0.8)
-			seg.call(Vector3(0,242,0),Vector3(0,330,0),1.6); var bm=BoxMesh.new(); bm.size=Vector3.ONE; _multi(bm,mt,bs,[],20000.0,4000.0); var dk=[Transform3D(Basis.from_scale(Vector3(34,12,34)),p+Vector3(0,120,0)),Transform3D(Basis.from_scale(Vector3(12,7,12)),p+Vector3(0,205,0))]; _multi(_unit_box(),smat("facade",{"style":0.0,"wall_a":tex("tex/concrete_a")}),dk,[Color(0.1,0,0,0),Color(0.1,0,0,0)],20000.0,4000.0)
+			seg.call(Vector3(0,242,0),Vector3(0,330,0),1.6); var bm=BoxMesh.new(); bm.size=Vector3.ONE; _multi(bm,mt,bs,[],20000.0,4000.0); var dk=[Transform3D(Basis.from_scale(Vector3(34,12,34)),p+Vector3(0,120,0)),Transform3D(Basis.from_scale(Vector3(12,7,12)),p+Vector3(0,205,0))]; _multi(_unit_box(),smat("facade",{"style":0.0,"wall_a":tex("tex/concrete_a"),"signs":tex("tex/signs")}),dk,[Color(0.1,0,0,0),Color(0.1,0,0,0)],20000.0,4000.0)
 static var _ub:ArrayMesh; static var _rf:ArrayMesh
 static func _unit_box()->ArrayMesh:
 	if _ub: return _ub
@@ -245,9 +257,9 @@ func _grass():
 	if cfg.gdens<=0.0 or q<0.35: return
 	var v=PackedVector3Array(); var uv=PackedVector2Array(); var no=PackedVector3Array(); var ix=PackedInt32Array()
 	for k in 2:
-		var d=Vector3(cos(k*1.57+0.3),0,sin(k*1.57+0.3))*0.42; var o=v.size(); for c in [[-1,0],[1,0],[1,1],[-1,1]]: v.append(d*c[0]+Vector3(0,c[1]*0.62-0.03,0)); uv.append(Vector2(c[0]*0.5+0.5,1-c[1])); no.append(Vector3.UP)
+		var d=Vector3(cos(k*1.57+0.3),0,sin(k*1.57+0.3))*0.30; var o=v.size(); for c in [[-1,0],[1,0],[1,1],[-1,1]]: v.append(d*c[0]+Vector3(0,c[1]*0.44-0.03,0)); uv.append(Vector2(c[0]*0.5+0.5,1-c[1])); no.append(Vector3.UP)
 		ix.append_array([o,o+2,o+1,o,o+3,o+2])
-	var gm=mesh(v,no,uv,PackedColorArray(),ix); var rg=RandomNumberGenerator.new(); rg.seed=7; var xf=[]; var per=int(11*cfg.gdens*q)+1; var pr=clampf(cfg.gdens*q*1.2,0.05,1.0)
+	var gm=mesh(v,no,uv,PackedColorArray(),ix); var rg=RandomNumberGenerator.new(); rg.seed=7; var xf=[]; var per=int(26*cfg.gdens*q)+1; var pr=clampf(cfg.gdens*q*1.2,0.05,1.0)
 	for c in n:
 		if mini(c,n-c)<48: continue
 		for sd in [-1.0,1.0]:
@@ -255,7 +267,7 @@ func _grass():
 			for k in per:
 				if rg.randf()>pr: continue
 				var x=b-1.0+pow(rg.randf(),1.5)*17.0; var p=rp(c,sd*x)+T[c]*rg.randf_range(-1,1); var t=th(p.x,p.z); p.y=lerpf(p.y-0.08,t,smoothstep(b+2.8,b+7.0,x)); if sea!=null and p.y<float(sea)+1.5: continue
-				xf.append(Transform3D(Basis(Vector3.UP,rg.randf()*TAU).scaled(Vector3.ONE*rg.randf_range(0.55,1.25)),p))
+				xf.append(Transform3D(Basis(Vector3.UP,rg.randf()*TAU).scaled(Vector3.ONE*rg.randf_range(0.5,1.35)),p))
 	_multi(gm,smat("grass",{"tex":tex("tex/"+cfg.grass),"tint":cfg.gtint,"fade":80.0*q}),xf,[],100.0*q,48.0,0.0,false)
 func _gate():
 	var z0=-42; var z1=42; var hw=8.35; var v=PackedVector3Array(); var no=PackedVector3Array(); var uv=PackedVector2Array(); var ix=PackedInt32Array(); var A=[]; var g=20
@@ -274,6 +286,7 @@ func _gate():
 		for k in g: var a=A[k]; var b=A[k+1]; var d=b-a; var m=(a+b)*0.5; var B=Basis(Vector3.FORWARD*-1,atan2(d.y,d.x)); bs.append(x0*Transform3D(B*Basis.from_scale(Vector3(d.length()*1.02,0.10,0.9)),Vector3(m.x*1.01,m.y*1.01+0.02,0))); bc.append(x0*Transform3D(B*Basis.from_scale(Vector3(d.length()*1.12,1.5,2.4)),Vector3(m.x*1.11,m.y*1.10+0.1,0)))
 		var bm=BoxMesh.new(); bm.size=Vector3.ONE; _multi(bm,em,bs,[],3000.0,4000.0); _multi(bm,cm,bc,[],3000.0,4000.0)
 	var x1=at(z0*step,0); var lb=Label3D.new(); lb.font_size=220; lb.pixel_size=0.0075; lb.outline_size=0; lb.modulate=Color(1,1,1); lb.layers=bit; lb.shaded=false; lb.transform=x1*Transform3D(Basis(),Vector3(0,9.4,1.4)); add_child(lb); next_label=lb; lb.text="WORLD GATE"
+	for k in 5: var l=OmniLight3D.new(); l.omni_range=22; l.light_energy=2.2; l.light_color=Color(1,0.95,0.88).lerp(cfg.ca,0.35); l.light_cull_mask=bit; add_child(l); l.transform=at((k-2)*32.0,0,5.6)
 	# earth berm over the tunnel
 	var bv=PackedVector3Array(); var bn=PackedVector3Array(); var bi=PackedInt32Array(); var pf=[[-15.0,-0.6],[-11.0,3.0],[-7.0,8.0],[-2.5,9.4],[2.5,9.4],[7.0,8.0],[11.0,3.0],[15.0,-0.6]]; var np=[[-1,0.4],[-0.8,0.6],[-0.5,0.85],[-0.1,1],[0.1,1],[0.5,0.85],[0.8,0.6],[1,0.4]]
 	for i in range(z0,z1+1):
@@ -299,6 +312,20 @@ func _signs():
 		else: c+=1
 	var qm=QuadMesh.new(); _multi(qm,m,L,[],500.0,200.0)
 func set_visible_world(v:bool): visible=v
+var _pool:=[]; var _lk:=-1
+## a small pool of real lights follows the camera along the street lamps
+func light_lamps(p:Vector3,v:float,count:=12):
+	if lamps.is_empty(): return
+	if _pool.is_empty():
+		for i in count: var l=SpotLight3D.new(); l.layers=bit; l.light_cull_mask=bit; l.spot_range=26; l.spot_angle=68; l.spot_angle_attenuation=0.7; l.spot_attenuation=0.9; l.light_color=Color(1.0,0.80,0.55) if id!="tokyo" else Color(0.86,0.93,1.0); l.shadow_enabled=false; l.light_specular=0.6; l.visible=false; add_child(l); _pool.append(l)
+	var on=v>0.03; var b=0; var bd=1e18
+	for i in range(0,lamps.size()): var d=(lamps[i]-p).length_squared(); if d<bd: bd=d; b=i
+	for i in _pool.size():
+		var l=_pool[i]; var k=posmod(b-_pool.size()/3+i,lamps.size()); l.visible=on; l.light_energy=v*7.0
+		if l.get_meta("k",-1)!=k:
+			l.set_meta("k",k)
+			if id=="tokyo": l.light_color=[Color(0.86,0.93,1.0),Color(1.0,0.35,0.65),Color(0.86,0.93,1.0),Color(0.35,0.75,1.0)][k%4]
+			l.global_transform=Transform3D(Basis(Vector3.RIGHT,-PI*0.5),lamps[k])
 func night(v:float):
 	if has_meta("lamp"): get_meta("lamp").emission_energy_multiplier=v*9.0
 	if has_meta("tt"): get_meta("tt").emission_energy_multiplier=0.03+v*1.1

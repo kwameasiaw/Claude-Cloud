@@ -6,8 +6,8 @@ varying vec3 op; varying vec3 on;
 void vertex(){ op=VERTEX; on=NORMAL; }
 void fragment(){
 	float nv=clamp(dot(NORMAL,VIEW),0.0,1.0); vec3 c=mix(pearl,paint,pow(nv,0.55)); float dist=-VERTEX.z; vec3 N=NORMAL;
-	if(dist<9.0){
-		vec3 q=op*620.0; vec3 id=floor(q); float h=fract(sin(dot(id,vec3(12.9898,78.233,37.719)))*43758.5453); vec3 r=vec3(h,fract(h*57.31),fract(h*113.7))*2.0-1.0; float k=flake*(1.0-smoothstep(3.0,9.0,dist));
+	if(dist<5.0){
+		vec3 q=op*620.0; vec3 id=floor(q); float h=fract(sin(dot(id,vec3(12.9898,78.233,37.719)))*43758.5453); vec3 r=vec3(h,fract(h*57.31),fract(h*113.7))*2.0-1.0; float k=flake*(1.0-smoothstep(1.2,5.0,dist));
 		vec3 fn=normalize(NORMAL+r*0.30*k); c*=1.0+k*0.9*pow(clamp(dot(fn,VIEW),0.0,1.0),6.0)*(h-0.35)*0.55; N=normalize(mix(NORMAL,fn,0.18*k));
 	}
 	float ro=base_rough; float cr=0.03; 
