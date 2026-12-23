@@ -60,12 +60,12 @@ static func mesh(v:PackedVector3Array,no:PackedVector3Array,uv:PackedVector2Arra
 	if uv.size()>0: a[4]=uv
 	a[12]=ix; var m=ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,a); return m
 func ground_mat(sh:String,extra:={})->ShaderMaterial:
-	var c=cfg; var p={"splat":tex("worlds/"+id+"_s"),"scales":c.scales,"tint_a":c.tint_a,"tint_b":c.tint_b,"tint_r":c.tint_r,"tint_s":c.get("tint_s",Color(1,1,1)),"ripple":1.0 if id=="desert" else 0.0,"sea":float(sea) if sea!=null else -1000.0,"lava_glow":c.get("lava",0.0),"sparkle":1.0 if id=="alps" else 0.0}
+	var c=cfg; var p={"splat":tex("worlds/"+id+"_s"),"scales":c.scales,"tint_a":c.tint_a,"tint_b":c.tint_b,"tint_r":c.tint_r,"tint_s":c.get("tint_s",Color(1,1,1)),"ripple":1.0 if id=="desert" else 0.0,"sea":float(sea) if sea!=null else -1000.0,"lava_glow":c.get("lava",0.0),"sparkle":1.0 if id=="alps" else 0.0,"scrub":{"desert":0.0,"riviera":0.9,"alps":0.45,"sakura":0.7,"iceland":0.25}.get(id,0.0)}
 	for k in [["a","ta"],["b","tb"],["r","tr"],["s","ts"]]: p[k[0]+"_a"]=tex("tex/"+c[k[1]]+"_a"); p[k[0]+"_n"]=tex("tex/"+c[k[1]]+"_n")
 	p.merge(extra); return smat(sh,p)
 func build(quality:float):
 	q=quality; for f in steps(): f.call()
-func steps()->Array: return [_terrain,_far,_road,_barriers,_gate,_objects,_grass,_lamps,_signs,_sea]
+func steps()->Array: return [_terrain,_far,_road,_barriers,_gate,_objects,_verge,_lamps,_signs,_sea]
 func _sea():
 	if sea!=null:
 		var pm=PlaneMesh.new(); pm.size=Vector2(36000,36000); pm.subdivide_width=8; pm.subdivide_depth=8; var w=_mi(pm,smat("water",{"deep":cfg.get("deep",Color(0,0.05,0.08)),"shallow":cfg.get("shallow",Color(0,0.2,0.2)),"amp":0.45 if id=="sakura" else 1.0}),false); w.position.y=sea
@@ -89,16 +89,31 @@ func _terrain():
 			for l in 4:
 				var m=_mi(lods[l],mat,l<2); m.position=Vector3(cx,0,cz); m.custom_aabb=AABB(Vector3(-128,lo-12,-128),Vector3(256,hi-lo+30,256)); m.visibility_range_begin=rg[l]; m.visibility_range_end=rg[l+1]
 func _far():
-	var j=get_meta("j"); var M=int(j.far_n); var fc=float(j.far_cell); var h=FileAccess.get_file_as_bytes("res://assets/worlds/"+id+"_f.bin").decompress_dynamic(-1,FileAccess.COMPRESSION_GZIP).to_float32_array(); var v=PackedVector3Array(); var no=PackedVector3Array(); var ix=PackedInt32Array(); v.resize(M*M); no.resize(M*M)
+	var j=get_meta("j"); var m=smat("far",{"low":cfg.far_low,"rock":cfg.far_rock,"snowline":cfg.snow,"sea":float(sea) if sea!=null else -1000.0,"noise2":tex("tex/noise"),"r_n":tex("tex/rock_n"),"r_a":tex("tex/rock_a" if id!="desert" else "tex/sandstone_a"),"nmap":tex("worlds/"+id+"_fn"),"woods":{"alps":1.0,"sakura":1.0,"riviera":0.75,"tokyo":0.8}.get(id,0.0),"treeline":{"alps":620.0,"sakura":900.0}.get(id,500.0)})
+	_far_grid("_f2",240,48.0,HALF-120.0,m); _far_grid("_f",int(j.far_n),float(j.far_cell),240*24.0-96.0,m)
+func _far_grid(sfx:String,M:int,fc:float,hole:float,m:Material):
+	var h=FileAccess.get_file_as_bytes("res://assets/worlds/"+id+sfx+".bin").decompress_dynamic(-1,FileAccess.COMPRESSION_GZIP).to_float32_array(); var v=PackedVector3Array(); var no=PackedVector3Array(); var ix=PackedInt32Array(); v.resize(M*M); no.resize(M*M); var e=(M/2.0-0.5)*fc
 	for z in M:
 		for x in M:
-			var o=z*M+x; v[o]=Vector3((x-M/2.0+0.5)*fc,h[o],(z-M/2.0+0.5)*fc); var a=h[o-1] if x>0 else h[o]; var b=h[o+1] if x<M-1 else h[o]; var c=h[o-M] if z>0 else h[o]; var d=h[o+M] if z<M-1 else h[o]; no[o]=Vector3(a-b,2*fc,c-d).normalized()
-	for z in M-1:
-		for x in M-1:
-			var o=z*M+x
-			if absf(v[o].x+fc*0.5)<HALF-120 and absf(v[o].z+fc*0.5)<HALF-120: continue
-			ix.append_array([o,o+1,o+M,o+1,o+M+1,o+M])
-	_mi(mesh(v,no,PackedVector2Array(),PackedColorArray(),ix),smat("far",{"low":cfg.far_low,"rock":cfg.far_rock,"snowline":cfg.snow,"sea":float(sea) if sea!=null else -1000.0,"noise2":tex("tex/noise"),"r_n":tex("tex/rock_n")}),false)
+			var o=z*M+x; v[o]=Vector3(x*fc-e,h[o],z*fc-e); var a=h[o-1] if x>0 else h[o]; var b=h[o+1] if x<M-1 else h[o]; var c=h[o-M] if z>0 else h[o]; var d=h[o+M] if z<M-1 else h[o]; no[o]=Vector3(a-b,2*fc,c-d).normalized()
+	# split into sectors so hills behind the camera are culled
+	var S=4 if M>300 else 3
+	for sz in S:
+		for sx in S:
+			ix.clear()
+			for z in range(sz*(M-1)/S,(sz+1)*(M-1)/S):
+				for x in range(sx*(M-1)/S,(sx+1)*(M-1)/S):
+					var o=z*M+x
+					if absf(v[o].x+fc*0.5)<hole and absf(v[o].z+fc*0.5)<hole: continue
+					if sea!=null and maxf(maxf(h[o],h[o+1]),maxf(h[o+M],h[o+M+1]))<float(sea)-6.0: continue
+					ix.append_array([o,o+1,o+M,o+1,o+M+1,o+M])
+			if ix.size()>0:
+				var mp={}; var vv=PackedVector3Array(); var nn=PackedVector3Array(); var ii=PackedInt32Array(); ii.resize(ix.size())
+				for k in ix.size():
+					var o=ix[k]; var g=mp.get(o,-1)
+					if g<0: g=vv.size(); mp[o]=g; vv.append(v[o]); nn.append(no[o])
+					ii[k]=g
+				_mi(mesh(vv,nn,PackedVector2Array(),PackedColorArray(),ii),m,false)
 func _strip(i0:int,i1:int,lats:Callable,uvm:Callable)->ArrayMesh:
 	var v=PackedVector3Array(); var uv=PackedVector2Array(); var no=PackedVector3Array(); var col=PackedColorArray(); var ix=PackedInt32Array(); var w=0
 	for i in range(i0,i1+1):
@@ -137,11 +152,11 @@ func _road():
 		if absf(kk[c])<0.0065 or mini(c,n-c)<70: continue
 		var d=(c+1)%n
 		for sd in [-1.0,1.0]:
-			var h=wd[c]*0.5; var cc=Color(0.78,0.03,0.03) if (c/1)%2==0 else Color(0.88,0.88,0.86); var o=v.size()
+			var h=wd[c]*0.5; var cc=Color(0.40,0.012,0.012) if (c/1)%2==0 else Color(0.60,0.60,0.57); var o=v.size()
 			for e in [[c,h-0.05,0.004],[c,h+0.55,0.055],[c,h+1.0,0.0],[d,h-0.05,0.004],[d,h+0.55,0.055],[d,h+1.0,0.0]]: v.append(rp(e[0],sd*e[1],e[2])); no.append(Vector3.UP); col.append(cc)
 			ix.append_array([o,o+3,o+1,o+1,o+3,o+4,o+1,o+4,o+2,o+2,o+4,o+5] if sd>0 else [o,o+1,o+3,o+1,o+4,o+3,o+1,o+2,o+4,o+2,o+5,o+4])
 	if ix.size()>0:
-		var km=StandardMaterial3D.new(); km.vertex_color_use_as_albedo=true; km.vertex_color_is_srgb=true; km.roughness=0.55; km.cull_mode=BaseMaterial3D.CULL_DISABLED; _mi(mesh(v,no,PackedVector2Array(),col,ix),km,false)
+		_mi(mesh(v,no,PackedVector2Array(),col,ix),smat("kerb",{}),false)
 func _barriers():
 	var wall=cfg.rail=="wall"; var m=StandardMaterial3D.new()
 	if wall: m.albedo_texture=tex("tex/concrete_a"); m.albedo_color=Color(0.85,0.85,0.88); m.roughness=0.8
@@ -204,15 +219,15 @@ func _objects():
 		for i in c: var w=o+i*st; X.append([Vector3(a[w],a[w+1],a[w+2]),a[w+3],a[w+4]]); if st>5: E.append([a[w+5],a[w+6] if st>6 else 0.0,a[w+7] if st>7 else 0.0])
 		if trees.has(kind):
 			var keep=1.0 if q>=0.99 else 0.62+0.38*q; var xf=[]; for i in X.size(): if fposmod(i*0.618,1.0)<=keep: xf.append(Transform3D(Basis(Vector3.UP,X[i][2]).scaled(Vector3.ONE*X[i][1]),X[i][0]-Vector3(0,0.15,0)))
-			var tr=0.45 if kind!="sakura" else 0.7; var lm=smat("foliage",{"tex":tex("tex/"+trees[kind].tex),"trans":tr,"snow":0.0,"cov":0.05 if trees[kind].tex=="leaf_palm" else 0.28}); mats.append(lm)
-			var L=lod_meshes("res://assets/props/"+kind+".glb").map(func(m): return with_mats(m,func(nm): return bark if nm=="bark" else lm)); var d0=95.0*q; var d1=230.0*q
-			_multi(L[0],null,xf,[],d0,72.0); _multi(L[1],null,xf,[],d1,72.0,d0,q>0.7); var s=float(trees[kind].size); var qm=QuadMesh.new(); qm.size=Vector2(s,s); qm.center_offset=Vector3(0,s*0.5,0)
-			_multi(qm,smat("impostor",{"tex":tex("props/"+kind+"_imp"),"trans":tr*0.7}),xf,[],2600.0,144.0,d1,false,8.0)
+			var tr=0.45 if kind!="sakura" else 0.7; var lm=smat("foliage",{"tex":tex("tex/"+trees[kind].tex),"trans":tr,"snow":0.0,"cov":{"leaf_palm":0.05,"leaf_conifer":0.16}.get(trees[kind].tex,0.28)}); mats.append(lm)
+			var L=lod_meshes("res://assets/props/"+kind+".glb").map(func(m): return with_mats(m,func(nm): return bark if nm=="bark" else lm)); var d0=46.0*q; var d1=112.0*q; var d2=230.0*q
+			_multi(L[0],null,xf,[],d0,72.0); _multi(L[1],null,xf,[],d1,96.0,d0); _multi(L[2],null,xf,[],d2,128.0,d1,q>0.7); var s=float(trees[kind].size); var qm=QuadMesh.new(); qm.size=Vector2(s,s); qm.center_offset=Vector3(0,s*0.5,0)
+			_multi(qm,smat("impostor",{"tex":tex("props/"+kind+"_imp"),"trans":tr*0.7}),xf,[],2600.0,144.0,d2,false,8.0)
 		elif kind=="rock":
-			var rk={"alps":"rock","iceland":"lava","sakura":"mossy_rock"}.get(id,"sandstone"); var rm=StandardMaterial3D.new(); rm.albedo_texture=tex("tex/"+rk+"_a"); rm.albedo_color=cfg.tint_r; rm.uv1_triplanar=true; rm.uv1_world_triplanar=true; rm.uv1_scale=Vector3.ONE*0.32; rm.roughness=0.9
+			var rk={"alps":"rock","riviera":"rock","iceland":"lava","sakura":"mossy_rock"}.get(id,"sandstone"); var rm=smat("rock",{"tex_a":tex("tex/"+rk+"_a"),"tex_n":tex("tex/"+rk+"_n"),"tint":cfg.tint_r*(Color(1.9,1.8,1.75) if id=="iceland" else Color(1.7,1.55,1.4) if id=="desert" else Color(1,1,1)),"top":{"desert":Color(0.55,0.38,0.22),"iceland":Color(0.17,0.20,0.07),"riviera":Color(0.30,0.28,0.17)}.get(id,Color(0.12,0.16,0.05)),"topk":{"iceland":0.9,"sakura":0.9,"alps":0.6}.get(id,0.45)})
 			for v in 3:
 				var xf=[]; for i in range(v,X.size(),3): xf.append(Transform3D(Basis(Vector3.UP,X[i][2]).scaled(Vector3.ONE*X[i][1]),X[i][0]+Vector3(0,X[i][1]*0.12,0)))
-				var L=lod_meshes("res://assets/props/rock%d.glb"%v); _multi(L[0],rm,xf,[],80.0*q,96.0); _multi(L[1],rm,xf,[],700.0,96.0,80.0*q)
+				var L=lod_meshes("res://assets/props/rock%d.glb"%v); _multi(L[0],rm,xf,[],34.0*q,72.0); _multi(L[1],rm,xf,[],110.0*q,96.0,34.0*q); _multi(L[2],rm,xf,[],900.0,144.0,110.0*q,q>0.7)
 		elif kind=="tower":
 			Towers.build(self,X,E,id=="desert")
 		elif kind in ["villa","chalet","minka"]:
@@ -258,22 +273,61 @@ static func _roof()->ArrayMesh:
 		var nn=(t[1]-t[0]).cross(t[2]-t[0]).normalized(); for p in t: v.append(p); no.append(nn); uv.append(Vector2(p.x+p.z*0.5,p.y))
 		var o=v.size(); ix.append_array([o-3,o-1,o-2])
 	_rf=mesh(v,no,uv,PackedColorArray(),ix); return _rf
-func _grass():
-	if cfg.gdens<=0.0 or q<0.35: return
-	var v=PackedVector3Array(); var uv=PackedVector2Array(); var no=PackedVector3Array(); var ix=PackedInt32Array()
-	for k in 3:
-		var d=Vector3(cos(k*1.047+0.3),0,sin(k*1.047+0.3))*0.27; var o=v.size(); for c in [[-1,0],[1,0],[1,1],[-1,1]]: v.append(d*c[0]+Vector3(0,c[1]*0.44-0.03,0)); uv.append(Vector2(c[0]*0.5+0.5,1-c[1])); no.append(Vector3.UP)
-		ix.append_array([o,o+2,o+1,o,o+3,o+2])
-	var gm=mesh(v,no,uv,PackedColorArray(),ix); var rg=RandomNumberGenerator.new(); rg.seed=7; var xf=[]; var per=int(44*cfg.gdens*q)+1; var pr=clampf(cfg.gdens*q*1.2,0.05,1.0)
+## undergrowth beside the road: bushes, stones, grass blades and wild flowers
+const VERGE={"riviera":{"b":[["leaf_olive",0.34,Color(0.86,0.90,0.72)],["leaf_broad",0.24,Color(0.72,0.78,0.50)]],"st":0.20,"bl":1.0,"tint":Color(0.22,0.27,0.10),"dry":Color(0.44,0.38,0.21),"dk":0.52,"h":0.95,"fl":0.10,"pt":Color(0.62,0.35,0.70)},"alps":{"b":[["leaf_broad",0.22,Color(0.62,0.78,0.45)],["leaf_conifer",0.16,Color(0.85,0.95,0.80)]],"st":0.20,"bl":1.5,"tint":Color(0.12,0.22,0.045),"dry":Color(0.30,0.30,0.10),"dk":0.22,"h":1.05,"fl":0.26,"pt":Color(0.92,0.80,0.20)},"desert":{"b":[["leaf_olive",0.07,Color(0.95,0.85,0.60)]],"st":0.10,"bl":0.10,"tint":Color(0.34,0.30,0.12),"dry":Color(0.52,0.40,0.20),"dk":0.8,"h":1.1,"fl":0.0,"pt":Color.WHITE},"iceland":{"b":[],"st":0.55,"bl":0.55,"tint":Color(0.17,0.21,0.05),"dry":Color(0.34,0.30,0.13),"dk":0.45,"h":0.65,"fl":0.10,"pt":Color(0.42,0.30,0.75)},"sakura":{"b":[["leaf_broad",0.32,Color(0.60,0.76,0.42)],["leaf_sakura",0.12,Color(1.0,0.62,0.78)]],"st":0.14,"bl":1.6,"tint":Color(0.13,0.24,0.05),"dry":Color(0.33,0.32,0.12),"dk":0.18,"h":1.0,"fl":0.20,"pt":Color(0.95,0.90,0.88)}}
+func _verge():
+	if not VERGE.has(id): return
+	var V=VERGE[id]; var rg=RandomNumberGenerator.new(); rg.seed=19; var nz=FastNoiseLite.new(); nz.frequency=0.012; nz.seed=5
+	var spot=func(c:int,sd:float,x:float):
+		var b=br[c] if sd>0 else bl[c]; var p=rp(c,sd*(b+x))+T[c]*rg.randf_range(-1,1); var t=th(p.x,p.z); p.y=lerpf(p.y-0.08,t,smoothstep(2.8,7.0,x)); return p
+	var bx=[]; for k in V.b: bx.append([[],[],[]])
+	var st=[]; var gb=[]; var fb=[]; var per=V.bl*30.0*clampf(q,0.45,1.0)
 	for c in n:
 		if mini(c,n-c)<48: continue
 		for sd in [-1.0,1.0]:
-			var b=br[c] if sd>0 else bl[c]
-			for k in per:
-				if rg.randf()>pr: continue
-				var x=b-1.0+pow(rg.randf(),1.35)*21.0; var p=rp(c,sd*x)+T[c]*rg.randf_range(-1,1); var t=th(p.x,p.z); p.y=lerpf(p.y-0.08,t,smoothstep(b+2.8,b+7.0,x)); if sea!=null and p.y<float(sea)+1.5: continue
-				xf.append(Transform3D(Basis(Vector3.UP,rg.randf()*TAU).scaled(Vector3(1.7,rg.randf_range(0.6,1.2),1.7)*rg.randf_range(0.45,1.15)*(0.55 if x<b+0.4 else 1.0)),p))
-	_multi(gm,smat("grass",{"tex":tex("tex/"+cfg.grass),"tint":cfg.gtint,"fade":80.0*q}),xf,[],100.0*q,48.0,0.0,false)
+			for i in V.b.size():
+				for u in 2:
+					var x=2.6+pow(rg.randf(),1.5)*34.0; var p=spot.call(c,sd,x); var cl=nz.get_noise_2d(p.x+i*700.0,p.z)*1.6+0.5
+					if rg.randf()>V.b[i][1]*clampf(cl*1.5,0.0,1.6): continue
+					if sea!=null and p.y<float(sea)+1.5: continue
+					bx[i][rg.randi()%3].append(Transform3D(Basis(Vector3.UP,rg.randf()*TAU).scaled(Vector3.ONE*rg.randf_range(0.55,1.25)*(0.6 if x<4.0 else 1.0)),p-Vector3(0,0.12,0)))
+			for u in 3:
+				if rg.randf()<V.st: var x=1.6+pow(rg.randf(),1.8)*16.0; var p=spot.call(c,sd,x); var z=rg.randf_range(0.07,0.30)*(1.0+x*0.05); st.append(Transform3D(Basis(Vector3.UP,rg.randf()*TAU).scaled(Vector3(1.2,rg.randf_range(0.7,1.1),1.0)*z),p+Vector3(0,z*0.15,0)))
+			var m=int(per)+(1 if rg.randf()<fposmod(per,1.0) else 0)
+			for u in m:
+				var x=-0.7+pow(rg.randf(),1.35)*17.0; var p=spot.call(c,sd,x); if sea!=null and p.y<float(sea)+1.2: continue
+				var cl=nz.get_noise_2d(p.x*3.0,p.z*3.0); if cl<-0.32 and rg.randf()<0.8: continue
+				var hh=V.h*rg.randf_range(0.55,1.25)*(0.5 if x<0.6 else 1.0); var X=Transform3D(Basis(Vector3.UP,rg.randf()*TAU).scaled(Vector3(1.25,hh,1.25)*rg.randf_range(0.8,1.25)),p)
+				if x>1.0 and rg.randf()<V.fl*(1.0+cl*2.0): fb.append(X)
+				else: gb.append(X)
+	for i in V.b.size():
+		var bm=smat("foliage",{"tex":tex("tex/"+V.b[i][0]),"tint":V.b[i][2],"trans":0.4,"snow":0.0,"cov":0.28})
+		for v in 3: if bx[i][v].size()>0: var L=lod_meshes("res://assets/props/bush%d.glb"%v); _multi(L[0],bm,bx[i][v],[],36.0*q,72.0); _multi(L[1],bm,bx[i][v],[],150.0*q,128.0,36.0*q,false)
+	var rk={"alps":"rock","riviera":"rock","iceland":"lava","sakura":"mossy_rock"}.get(id,"sandstone"); if st.size()>0: _multi(lod_meshes("res://assets/props/rock1.glb")[2],smat("rock",{"tex_a":tex("tex/"+rk+"_a"),"tex_n":tex("tex/"+rk+"_n"),"tint":cfg.tint_r*(Color(1.9,1.8,1.75) if id=="iceland" else Color(1.7,1.55,1.4) if id=="desert" else Color(1,1,1)),"topk":0.2}),st,[],62.0*q,80.0,0.0,false)
+	if q<0.4: return
+	var near=26.0*q; var fade=82.0*q; var pr={"tint":V.tint,"dry":V.dry,"dryk":V.dk,"fade":fade,"petal":V.pt}; var bm2=smat("blade",pr); var ln=[near,near+30.0]
+	_multi(_tuft(17,0),bm2,gb,[],near+8.0,48.0,0.0,false); _multi(_tuft(7,2),bm2,gb,[],fade+20.0,96.0,near+8.0,false)
+	if fb.size()>0: _multi(_tuft(9,1),bm2,fb,[],fade*0.7,72.0,0.0,false)
+static var _tf:={}
+## kind 0 close-up tuft, 1 flowers, 2 coarse tuft for the middle distance
+static func _tuft(m:int,kind:int)->ArrayMesh:
+	if _tf.has(kind): return _tf[kind]
+	var flower=kind==1; var far=kind==2
+	var v=PackedVector3Array(); var uv=PackedVector2Array(); var no=PackedVector3Array(); var co=PackedColorArray(); var ix=PackedInt32Array(); var rg=RandomNumberGenerator.new(); rg.seed=3+kind
+	for k in m:
+		var a=rg.randf()*TAU; var r=sqrt(rg.randf())*0.34; var b=Vector3(cos(a)*r,-0.03,sin(a)*r); var yw=rg.randf()*TAU; var s=Vector3(cos(yw),0,sin(yw)); var ln=Vector3(-s.z,0,s.x)*rg.randf_range(0.05,0.24)+b*rg.randf_range(0.1,0.5); var h=rg.randf_range(0.20,0.52)*(1.0 if not flower else 1.15); var w=rg.randf_range(0.009,0.017)*(1.0 if not flower else 0.6)*(4.2 if far else 1.0); if far: h*=0.85
+		var o=v.size(); var c=Color(rg.randf(),0,0); var nn=(ln+Vector3(0,0.35,0)).normalized()
+		if far:
+			for e in [-1.0,1.0]: v.append(b+s*e*w); uv.append(Vector2(e*0.5+0.5,0)); no.append(nn); co.append(c)
+			v.append(b+ln+Vector3(0,h,0)); uv.append(Vector2(0.5,1)); no.append(nn); co.append(c); ix.append_array([o,o+1,o+2]); continue
+		for t in [0.0,0.55]:
+			for e in [-1.0,1.0]: v.append(b+s*e*w*(1.0-0.25*t)+ln*t*t+Vector3(0,h*t,0)); uv.append(Vector2(e*0.5+0.5,t)); no.append((nn+s*e*0.5).normalized()); co.append(c)
+		v.append(b+ln+Vector3(0,h*0.96,0)); uv.append(Vector2(0.5,1)); no.append(nn); co.append(c); ix.append_array([o,o+1,o+3,o,o+3,o+2,o+2,o+3,o+4])
+		if flower and k%2==0:
+			var p=b+ln+Vector3(0,h*0.96,0); o=v.size(); c.g=1.0; v.append(p+Vector3(0,0.012,0)); uv.append(Vector2(0.5,1)); no.append(Vector3.UP); co.append(Color(c.r*0.4,1.0,0))
+			for g in 6: var q2=g*TAU/6.0; v.append(p+Vector3(cos(q2),0.35,sin(q2))*0.030); uv.append(Vector2(0.5,1)); no.append(Vector3(cos(q2)*0.4,1,sin(q2)*0.4).normalized()); co.append(c)
+			for g in 6: ix.append_array([o,o+1+g,o+1+(g+1)%6])
+	_tf[kind]=mesh(v,no,uv,co,ix); return _tf[kind]
 func _gate():
 	var z0=-42; var z1=42; var hw=8.35; var v=PackedVector3Array(); var no=PackedVector3Array(); var uv=PackedVector2Array(); var ix=PackedInt32Array(); var A=[]; var g=20
 	for k in g+1: var t=float(k)/g; var a=PI*t; A.append(Vector2(-cos(a)*hw*(1.0 if absf(cos(a))<1 else 1.0),pow(sin(a),0.62)*7.4-0.2))

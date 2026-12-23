@@ -151,4 +151,5 @@ def bake(name):
     im=np.stack([(HT-HT.min())/(np.percentile(HT,99.5)-HT.min())*200]*3,-1).clip(0,255).astype(np.uint8);im[...,0]=np.maximum(im[...,0],np.where(d<bar,255,0));im[...,2]=np.maximum(im[...,2],np.where(rock>.5,150,0));im[...,1]=np.where(var>.6,np.maximum(im[...,1],120),im[...,1])
     if c['sea'] is not None:im[HT<c['sea']]=(20,60,160)
     Image.fromarray(im).resize((640,640)).save(f'/tmp/claude-0/s/091776857020/scratchpad/w_{name}.png');print(name,'n',n,'len',round(n*K['step']),'minR line',round(R_.min()),'H',round(K['H'].min()),round(K['H'].max()),'grade',round(float(np.abs(grade).max()),3),{k:v[1] for k,v in man.items()},round(time.time()-t0),'s',flush=True)
-for w in(sys.argv[1:] or W): bake(w)
+if __name__=="__main__":
+    for w in(sys.argv[1:] or W): bake(w)

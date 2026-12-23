@@ -5,7 +5,7 @@ uniform float aurora=0.0; uniform float exposure=1.0; uniform vec3 ground_col:so
 void sky(){
 	vec3 d=EYEDIR; vec3 s=normalize(sun_dir); vec3 sunT,l,lc,am; light_env(s,sunT,l,lc,am);
 	vec3 a=atmos(d,s); float up=max(d.y,0.0); a+=vec3(0.010,0.018,0.040)*night*(0.55+0.45*(1.0-up)); a+=city_glow*night*exp(-up*5.5)*0.5; a*=mix(1.0,0.55,storm);
-	vec4 c=vec4(0.0,0.0,0.0,1.0); if(d.y>0.0){ vec2 q=d.xz/(1.0+d.y)/1.02*0.5+0.5; vec2 e=0.8/vec2(textureSize(dome,0)); vec4 k=(textureLod(dome,q+e,0.0)+textureLod(dome,q-e,0.0)+textureLod(dome,q+vec2(e.x,-e.y),0.0)+textureLod(dome,q+vec2(-e.x,e.y),0.0))*0.25; c=mix(vec4(0.0,0.0,0.0,1.0),k,smoothstep(0.004,0.035,d.y)); }
+	vec4 c=vec4(0.0,0.0,0.0,1.0); if(d.y>0.0){ vec2 q=d.xz/(1.0+d.y)/1.02*0.5+0.5; vec2 e=0.5/vec2(textureSize(dome,0)); vec4 k=(textureLod(dome,q+e,0.0)+textureLod(dome,q-e,0.0)+textureLod(dome,q+vec2(e.x,-e.y),0.0)+textureLod(dome,q+vec2(-e.x,e.y),0.0))*0.25; c=mix(vec4(0.0,0.0,0.0,1.0),k,smoothstep(0.004,0.035,d.y)); }
 	vec3 hz=a/max(max(a.r,max(a.g,a.b)),0.001); vec3 res=a*c.a+c.rgb*mix(vec3(1.0),hz,0.25);
 	float clear=c.a*(1.0-storm*0.9);
 	if(!AT_CUBEMAP_PASS){

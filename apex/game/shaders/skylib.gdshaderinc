@@ -30,7 +30,8 @@ float dens(vec3 p,bool hi){
 vec4 clouds(vec3 d,vec3 l,vec3 lcol,vec3 amb,vec2 px){
 	if(d.y<0.012) return vec4(0.0,0.0,0.0,1.0);
 	float t0=1400.0/d.y,t1=3500.0/d.y; if(t0>60000.0) return vec4(0.0,0.0,0.0,1.0); t1=min(t1,t0+9000.0);
-	float st=(t1-t0)/float(steps); float t=t0+st*0.75*fract(52.98*fract(dot(px,vec2(0.0671,0.00584)))); float T=1.0; vec3 C=vec3(0.0); float cs=dot(d,l);
+	float st=(t1-t0)/float(steps); vec2 pc=mod(px,2.0); float t=t0+st*0.25*(pc.x*2.0+abs(pc.x-pc.y)); // 2x2 pattern: averages out exactly under the sky's half-texel filter
+	 float T=1.0; vec3 C=vec3(0.0); float cs=dot(d,l);
 	float ph=mix(0.55+0.45*cs*cs,2.6*pow(max(cs,0.0),14.0),0.35)+0.25;
 	for(int i=0;i<steps;i++){
 		vec3 p=d*t; float a=dens(p,true);

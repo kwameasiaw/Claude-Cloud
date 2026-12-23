@@ -44,73 +44,92 @@ def card(m,mat,root,up,side,h,w,cen,ao,wind,bend=0,seg=1,nmix=.8,uv=(0,0,1,1),an
     for i in range(seg): a=i*2;F+=[[a,a+1,a+3],[a,a+3,a+2]]
     m.add(mat,P,N,U,C,F)
 def broad(seed,H,cw,ch,base,n,size,trunk):
-    r=np.random.default_rng(seed);L=[]
-    for lod in(0,1):
+    """three levels: lod0 real branches and small leaf sprays, lod1 medium, lod2 far"""
+    L=[]
+    for lod in(0,1,2):
         r=np.random.default_rng(seed);m=MB();cen=np.array([0,0,base+ch*.5]); tw=np.cumsum(np.vstack([[0,0,0],np.column_stack([r.normal(0,.10,(5,2)),np.full(5,(base+ch*.35)/5)])]),0)
-        limb(m,tw,np.linspace(trunk,trunk*.55,6),8 if lod==0 else 5); top=tw[-2]
-        for i in range(7 if lod==0 else 3):
-            a=2*np.pi*i/7+r.uniform(-.3,.3);e=cen+np.array([math.cos(a)*cw*.33,math.sin(a)*cw*.33,r.uniform(-.1,.28)*ch]);mid=(top+e)/2+np.array([0,0,-.05*ch]);limb(m,[top,mid,e],[trunk*.45,trunk*.28,trunk*.1],5 if lod==0 else 4)
-        k=n if lod==0 else n//4; sz=size if lod==0 else size*1.75
-        # several overlapping lobes give a natural silhouette
-        lobes=[(cen+np.array([math.cos(a)*cw*.25,math.sin(a)*cw*.25,r.uniform(-.16,.2)*ch]),r.uniform(.27,.36)) for a in np.linspace(0,2*np.pi,6)[:-1]]+[(cen+np.array([0,0,ch*.22]),.33)]
+        flare=np.linspace(trunk,trunk*.55,6); flare[0]*=1.45; limb(m,tw,flare,(12,8,5)[lod]); top=tw[-2]; tips=[]
+        for i in range((9,7,3)[lod]):
+            a=2*np.pi*i/(9 if lod==0 else 7)+r.uniform(-.3,.3);e=cen+np.array([math.cos(a)*cw*.33,math.sin(a)*cw*.33,r.uniform(-.1,.28)*ch]);st=tw[3]+(tw[5]-tw[3])*r.uniform(0,.8) if lod==0 else top;mid=(st+e)/2+np.array([0,0,-.05*ch])+r.normal(0,.06*cw,3)*(lod==0);limb(m,[st,(st+mid)/2+r.normal(0,.04*cw,3),mid,e] if lod==0 else [st,mid,e],[trunk*.42,trunk*.34,trunk*.24,trunk*.08] if lod==0 else [trunk*.45,trunk*.28,trunk*.1],(6,5,4)[lod])
+            if lod==0:
+                for k in range(3):
+                    q=mid+(e-mid)*r.uniform(0,.7);d=nz(nz(e-mid)+r.normal(0,.7,3)+np.array([0,0,.25]));z=q+d*cw*r.uniform(.10,.17);limb(m,[q,(q+z)/2+np.array([0,0,-.03*cw]),z],[trunk*.15,trunk*.10,trunk*.04],4)
+        k=(int(n*3.4),n,n//4)[lod]; sz=size*(.60,1.,1.75)[lod]; rr=np.random.default_rng(seed+5)
+        lobes=[(cen+np.array([math.cos(a)*cw*.25,math.sin(a)*cw*.25,rr.uniform(-.16,.2)*ch]),rr.uniform(.27,.36)) for a in np.linspace(0,2*np.pi,6)[:-1]]+[(cen+np.array([0,0,ch*.22]),.33)]
         for i in range(k):
-            lc,lr=lobes[i%len(lobes)]; d=nz(r.normal(0,1,3)); d[2]=abs(d[2])*.9-.25; q=r.uniform(.55,1)**.5; p=lc+d*q*np.array([cw,cw,ch*1.05])*lr
-            up=nz(d*.6+np.array([0,0,.6])+r.normal(0,.35,3)); side=r.normal(0,1,3); depth=np.linalg.norm((p-cen)/np.array([cw*.5,cw*.5,ch*.5])); ao=np.clip(.35+.65*depth**1.5,.3,1)*np.clip(.72+.28*(p[2]-base)/ch,0,1)
-            card(m,'leaf',p,up,side,sz*r.uniform(.8,1.2),sz*r.uniform(.8,1.2),cen-np.array([0,0,ch*.2]),ao,.5,anchor=.5)
+            lc,lr=lobes[i%len(lobes)]; d=nz(r.normal(0,1,3)); d[2]=abs(d[2])*.9-.25; q=r.uniform(.55 if lod else .42,1)**.5; p=lc+d*q*np.array([cw,cw,ch*1.05])*lr
+            up=nz(d*.6+np.array([0,0,.6 if lod else .25])+r.normal(0,.35 if lod else .55,3)); side=r.normal(0,1,3); depth=np.linalg.norm((p-cen)/np.array([cw*.5,cw*.5,ch*.5])); ao=np.clip(.35+.65*depth**1.5,.3,1)*np.clip(.72+.28*(p[2]-base)/ch,0,1)
+            card(m,'leaf',p,up,side,sz*r.uniform(.75,1.25),sz*r.uniform(.75,1.25),(cen-np.array([0,0,ch*.2]))*.45+(lc-np.array([0,0,ch*.12]))*.55,ao,.5,anchor=.5,bend=.10 if lod==0 else 0,nmix=.8 if lod else .72)
+        L.append(('lod%d'%lod,m))
+    return L
+def bush(seed,h,w,n,size):
+    L=[]
+    for lod in(0,1):
+        r=np.random.default_rng(seed);m=MB();lb=[(np.array([r.uniform(-.3,.3)*w,r.uniform(-.3,.3)*w,h*r.uniform(.30,.55)]),r.uniform(.55,.95)) for _ in range(5)]
+        for i in range(n if lod==0 else n//4):
+            c,k=lb[i%5];d=nz(r.normal(0,1,3));d[2]=abs(d[2])*.95-.12;p=c+d*np.array([w*.42,w*.42,h*.50])*k*r.uniform(.55,1)**.5;p[2]=max(p[2],.06);z=size*r.uniform(.75,1.3)*(1 if lod==0 else 1.9);ao=np.clip(.32+.75*p[2]/h,.3,1)
+            card(m,'leaf',p,nz(d*.5+np.array([0,0,.6])+r.normal(0,.45,3)),r.normal(0,1,3),z,z,np.array([0,0,-.1]),ao,.35,anchor=.45,nmix=.8)
         L.append(('lod%d'%lod,m))
     return L
 def conifer(seed,H,w,rows,per,tr=.22,base=.10):
     L=[]
-    for lod in(0,1):
-        r=np.random.default_rng(seed);m=MB();limb(m,[[0,0,0],[.03,0,H*.4],[0,0,H*.97]],[tr,tr*.65,.02],7 if lod==0 else 4)
-        R=rows if lod==0 else rows//2;pp=per if lod==0 else per-1
+    for lod in(0,1,2):
+        r=np.random.default_rng(seed);m=MB();limb(m,[[0,0,0],[.02,.01,H*.12],[.03,0,H*.4],[0,0,H*.97]],[tr*1.35,tr,tr*.65,.02],(10,7,4)[lod])
+        R=(int(rows*1.35),rows,rows//2)[lod];pp=(per+1,per,per-1)[lod]
         for i in range(R):
             t=i/(R-1);z=H*(base+(1-base-.05)*t**.92);l=w*(1-t)**.82+.35
             for j in range(pp):
-                a=2*np.pi*j/pp+i*2.4+r.uniform(-.2,.2);d=np.array([math.cos(a),math.sin(a),.12-.35*(1-t)]);s=np.cross(d,[0,0,1.]);s=nz(s)+np.array([0,0,r.uniform(-.3,.3)]);ll=l*r.uniform(.82,1.15)*(1.12 if lod else 1)
-                card(m,'leaf',np.array([0,0,z]),d,s,ll,ll*(.95 if lod==0 else 1.3),np.array([0,0,z-l*.6]),np.clip(.5+.5*t,.45,1),.35,bend=.16,seg=2 if lod==0 else 1,nmix=.7)
-                if (i+j)%2==0: card(m,'leaf',np.array([0,0,z-.05]),d-np.array([0,0,.25]),np.array([0,0,1.])+s*.5,ll*.95,ll*.8,np.array([0,0,z-l*.6]),np.clip(.4+.5*t,.4,1),.35,bend=.1,seg=1,nmix=.7)
-        for a in(0,1.57): card(m,'leaf',np.array([0,0,H*.86]),np.array([0,0,1.]),np.array([math.cos(a),math.sin(a),0]),H*.15,.9,np.array([0,0,H*.8]),1,.4)
+                a=2*np.pi*j/pp+i*2.4+r.uniform(-.25,.25);zz=z+r.uniform(-.5,.5)*H/R*(lod==0);d=np.array([math.cos(a),math.sin(a),.12-.35*(1-t)]);s0=np.cross(d,[0,0,1.]);s=nz(s0)+np.array([0,0,r.uniform(-.3,.3)]);ll=l*r.uniform(.72 if lod==0 else .82,1.18)*(1.12 if lod==2 else 1); cen=np.array([0,0,z-l*.6])
+                if lod==0:
+                    card(m,'leaf',np.array([0,0,zz]),d,s,ll,ll*.62,cen,np.clip(.46+.5*t,.42,1),.35,bend=.20,seg=3,nmix=.66)
+                    for sg in(-1,1):
+                        q=r.uniform(.30,.55);p=np.array([0,0,zz])+nz(d)*ll*q-np.array([0,0,.20*ll*q*q]);e=nz(nz(d)+nz(s0)*sg*.85+np.array([0,0,-.18])); card(m,'leaf',p,e,np.cross(e,[0,0,1.])+np.array([0,0,r.uniform(-.35,.35)]),ll*.55,ll*.40,cen,np.clip(.52+.5*t,.5,1),.45,bend=.14,seg=1,nmix=.66)
+                else: card(m,'leaf',np.array([0,0,z]),d,s,ll,ll*(.95 if lod==1 else 1.3),cen,np.clip(.5+.5*t,.45,1),.35,bend=.16,seg=2 if lod==1 else 1,nmix=.7)
+                if (i+j)%2==0: card(m,'leaf',np.array([0,0,zz-.05]),d-np.array([0,0,.25]),np.array([0,0,1.])+s*.5,ll*.95,ll*(.8 if lod else .55),cen,np.clip(.4+.5*t,.4,1),.35,bend=.1,seg=1,nmix=.7)
+        for a in(0,1.05,2.1): card(m,'leaf',np.array([0,0,H*.86]),np.array([0,0,1.]),np.array([math.cos(a),math.sin(a),0]),H*.15,.9 if lod else .6,np.array([0,0,H*.8]),1,.4)
         L.append(('lod%d'%lod,m))
     return L
 def cypress(seed,H,w,n):
     L=[]
-    for lod in(0,1):
-        r=np.random.default_rng(seed);m=MB();limb(m,[[0,0,0],[0,0,H*.5]],[.16,.08],6)
-        k=n if lod==0 else n//3
+    for lod in(0,1,2):
+        r=np.random.default_rng(seed);m=MB();limb(m,[[0,0,0],[0,0,H*.5]],[.16,.08],(9,6,5)[lod])
+        k=(int(n*4.2),int(n*1.9),n//2)[lod]
         for i in range(k):
-            t=(i+.5)/k;z=.4+t*H*.88;rr=w*.5*math.sin(math.pi*min(1,.12+.88*t)**.75)**.8;a=i*2.399;d=np.array([math.cos(a),math.sin(a),0]);h=(1.7 if lod==0 else 2.9)*(1-.35*t)
-            card(m,'leaf',np.array([0,0,z])+d*rr*.55,np.array([d[0]*.22,d[1]*.22,1]),np.cross(d,[0,0,1.])+r.normal(0,.25,3),h,h*.75,np.array([0,0,z-.4]),r.uniform(.7,1),.25,nmix=.9,anchor=.25)
+            t=(i+.5)/k;z=.4+t*H*.88;rr=w*.5*math.sin(math.pi*min(1,.12+.88*t)**.75)**.8*(1+(.10*math.sin(t*23+i*.7)+r.uniform(-.10,.12))*(lod==0));a=i*2.399;d=np.array([math.cos(a),math.sin(a),0]);h=(.95,1.35,2.5)[lod]*(1-.35*t)
+            card(m,'leaf',np.array([0,0,z])+d*rr*(.72 if lod==0 else .55),np.array([d[0]*.22,d[1]*.22,1])+r.normal(0,.10,3)*(lod==0),np.cross(d,[0,0,1.])+r.normal(0,.25 if lod else .5,3),h,h*.75,np.array([0,0,z-.4]),r.uniform(.7 if lod else .55,1),.25,nmix=.9 if lod else .78,anchor=.25)
         L.append(('lod%d'%lod,m))
     return L
 def palm(seed,H,n):
     L=[]
-    for lod in(0,1):
-        r=np.random.default_rng(seed);m=MB();lean=r.uniform(.4,1.2);path=[[lean*(t**2),0,H*t] for t in np.linspace(0,1,7)];limb(m,path,np.linspace(.24,.15,7),9 if lod==0 else 5);top=np.array(path[-1])
-        for i in range(n if lod==0 else n//2+2):
-            a=i*2.399;e=.95-1.35*(i/n);d=np.array([math.cos(a),math.sin(a),e]);card(m,'leaf',top,d,np.cross(d,[0,0,1.]),r.uniform(3.0,3.7),1.7 if lod==0 else 2.3,top-np.array([0,0,1.6]),np.clip(.75+.25*e,.5,1),.9,bend=.42,seg=5 if lod==0 else 2,nmix=.75)
+    for lod in(0,1,2):
+        r=np.random.default_rng(seed);m=MB();lean=r.uniform(.4,1.2);path=[[lean*(t**2),0,H*t] for t in np.linspace(0,1,7)];limb(m,path,np.array([.34,.24,.21,.19,.17,.16,.17]),(14,9,5)[lod]);top=np.array(path[-1])
+        N0=(int(n*1.5),n,n//2+2)[lod]
+        for i in range(N0):
+            a=i*2.399;e=.95-(1.75 if lod==0 else 1.35)*(i/N0 if lod==0 else i/n);d=np.array([math.cos(a),math.sin(a),e]);card(m,'leaf',top,d,np.cross(d,[0,0,1.]),r.uniform(3.0,3.7),1.7 if lod<2 else 2.3,top-np.array([0,0,1.6]),np.clip(.75+.25*e,.5,1),.9,bend=.42+(.12 if lod==0 else 0),seg=(7,5,2)[lod],nmix=.75)
         L.append(('lod%d'%lod,m))
     return L
 def rock(seed):
-    import bmesh,bpy; from mathutils import noise,Vector
-    L=[]
-    for lod,sub in((0,4),(1,2)):
-        bm=bmesh.new();bmesh.ops.create_icosphere(bm,subdivisions=sub,radius=1)
+    import bmesh; from mathutils import noise,Vector
+    L=[]; rg=np.random.default_rng(seed*17); planes=[(Vector(nz(rg.normal(0,1,3)*np.array([1,1,.8]))),rg.uniform(.60,.92)) for _ in range(17)]
+    for lod,sub in((0,5),(1,4),(2,3)):
+        bm=bmesh.new();bmesh.ops.create_icosphere(bm,subdivisions=sub,radius=1); o=Vector((seed*7.3,seed*3.1,0)); ao=[]
         for v in bm.verts:
-            c=v.co.normalized();o=Vector((seed*7.3,seed*3.1,0));k=1+.42*noise.noise(c*1.1+o)+.22*noise.noise(c*2.6+o)+.08*noise.noise(c*6+o);q=c*k
-            for ax in(Vector((.8,.3,.5)),Vector((-.5,.8,.2)),Vector((.1,-.7,.7)),Vector((-.7,-.5,.4))):
-                ax=ax.normalized();e=q.dot(ax)-.78
-                if e>0:q-=ax*e*.8
-            v.co=Vector((q.x*1.15,q.y,q.z*.75))
-        bm.normal_update();m=MB();P=np.array([v.co for v in bm.verts]);N=np.array([v.normal for v in bm.verts]);F=[[v.index for v in f.verts] for f in bm.faces];m.add('rock',P,N,P[:,:2]*.5,np.tile([1,0,0,1],(len(P),1)),F);L.append(('lod%d'%lod,m))
+            c=v.co.normalized();q=c*(1.02+.34*noise.noise(c*1.1+o)+.12*noise.noise(c*2.6+o))
+            for ax,dd in planes:
+                e=q.dot(ax)-dd-.05*noise.noise(c*3.1+ax*4)
+                if e>-.03: q-=ax*(e if e>.03 else (e+.03)**2/.12)*.93
+            st=noise.noise(Vector((q.x*1.2,q.y*1.2,q.z*7))+o); f=noise.fractal(q*4.2+o,.9,2.1,4); cr=max(0,.10-abs(noise.noise(q*1.9+o*2)))*1.3
+            q*=1+.018*st+.030*f-cr*.42; v.co=Vector((q.x*1.18,q.y*.98,q.z*.78)); ao.append(np.clip(1-cr*4.2,.45,1)*np.clip(.72+.5*(v.co.z+.35),.5,1))
+        bm.normal_update();m=MB();P=np.array([v.co for v in bm.verts]);N=np.array([v.normal for v in bm.verts]);F=[[v.index for v in f.verts] for f in bm.faces];C=np.tile([1.,0,0,1],(len(P),1));C[:,0]=ao;m.add('rock',P,N,P[:,:2]*.5,C,F);L.append(('lod%d'%lod,m))
     return L
+B={'bush0':bush(21,1.25,1.9,150,.62),'bush1':bush(22,.75,1.35,110,.46),'bush2':bush(23,1.9,2.4,190,.80)}
 T={'oak':('leaf_broad',broad(1,9,8.5,7.0,1.9,190,2.0,.30)),'oak2':('leaf_broad',broad(9,7,6.4,6.0,1.4,150,1.8,.22)),'autumn':('leaf_autumn',broad(5,9,7.6,7.6,1.9,190,1.9,.27)),'sakura':('leaf_sakura',broad(3,6,8.6,4.8,1.7,190,1.9,.27)),'olive':('leaf_olive',broad(7,5,5.4,4.0,1.2,140,1.5,.27)),
  'pine':('leaf_conifer',conifer(2,15,3.1,30,6)),'pine2':('leaf_conifer',conifer(8,10.5,2.5,24,6,.16)),'cypress':('leaf_cypress',cypress(4,9.5,1.9,85)),'palm':('leaf_palm',palm(6,8.5,26)),'palm2':('leaf_palm',palm(12,6.2,24))}
 def impostor(name,tex):
     import bpy
     bpy.ops.wm.read_factory_settings(use_empty=True);bpy.ops.import_scene.gltf(filepath=out+name+'.glb');S=bpy.context.scene;hh=ww=0
     for o in list(S.objects):
-        if o.name.startswith('lod1'): bpy.data.objects.remove(o);continue
+        if o.name.startswith(('lod1','lod2')): bpy.data.objects.remove(o);continue
         if o.type=='MESH':
             for v in o.data.vertices: hh=max(hh,(o.matrix_world@v.co).z);ww=max(ww,abs((o.matrix_world@v.co).x),abs((o.matrix_world@v.co).y))
     for m in bpy.data.materials:
@@ -131,4 +150,5 @@ if __name__=='__main__':
         glb(out+n+'.glb',L);sz=impostor(n,tex);meta[n]=dict(tex=tex,size=round(float(sz),2));print(n,[sum(len(np.concatenate(o[4])) for o in m.d.values()) for _,m in L],meta[n],flush=True)
     if len(sys.argv)<2 or sys.argv[1]=='0':
         for s in range(3): glb(out+f'rock{s}.glb',rock(s+1))
+        for n,L in B.items(): glb(out+n+'.glb',L)
     json.dump(meta,open(out+f'trees{sys.argv[1] if len(sys.argv)>1 else ""}.json','w'))
