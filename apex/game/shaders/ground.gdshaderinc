@@ -1,0 +1,32 @@
+#include "res://shaders/common.gdshaderinc"
+uniform sampler2D splat:filter_linear_mipmap,repeat_disable; uniform float world_size=4096.0;
+uniform sampler2D a_a:source_color,repeat_enable,filter_linear_mipmap_anisotropic; uniform sampler2D a_n:repeat_enable,filter_linear_mipmap;
+uniform sampler2D b_a:source_color,repeat_enable,filter_linear_mipmap_anisotropic; uniform sampler2D b_n:repeat_enable,filter_linear_mipmap;
+uniform sampler2D r_a:source_color,repeat_enable,filter_linear_mipmap_anisotropic; uniform sampler2D r_n:repeat_enable,filter_linear_mipmap;
+uniform sampler2D s_a:source_color,repeat_enable,filter_linear_mipmap_anisotropic; uniform sampler2D s_n:repeat_enable,filter_linear_mipmap;
+uniform vec4 scales=vec4(2.5,2.5,6.0,2.0); uniform vec3 tint_a:source_color=vec3(1.0); uniform vec3 tint_b:source_color=vec3(1.0); uniform vec3 tint_r:source_color=vec3(1.0);
+uniform float sea=-1000.0; uniform float lava_glow=0.0; uniform float sparkle=0.0;
+void two(sampler2D ta,sampler2D tn,vec2 p,float sc,float far,out vec3 al,out vec4 nr){
+	vec3 x=texture(ta,p/sc).rgb; vec3 y=texture(ta,p.yx/(sc*4.7)+0.37).rgb; nr=texture(tn,p/sc);
+	al=mix(x*(0.55+0.45*y/max(vec3(0.02),textureLod(ta,vec2(0.5),9.0).rgb)),y,far*0.6); nr.xy=mix(nr.xy,vec2(0.5),far*0.7);
+}
+void ground(vec3 wp,vec3 N,float dist,out vec3 al,out vec3 no,out float ro,out float ao,out vec3 em){
+	vec2 uv=(wp.xz+world_size*0.5)/world_size; vec3 sp=texture(splat,uv).rgb; float far=smoothstep(25.0,260.0,dist);
+	float n1=texture(g_noise,wp.xz*0.0061).r,n2=texture(g_noise,wp.xz*0.043+0.3).r; em=vec3(0.0);
+	vec3 aa,ab; vec4 na,nb; two(a_a,a_n,wp.xz,scales.x,far,aa,na); two(b_a,b_n,wp.xz,scales.y,far,ab,nb); aa*=tint_a; ab*=tint_b;
+	float w=smoothstep(0.35,0.65,sp.r+(nb.a-na.a)*0.35+(n2-0.5)*0.4); al=mix(aa,ab,w); vec4 nr=mix(na,nb,w); vec3 up=vec3((nr.x-0.5)*2.0,0.0,(nr.y-0.5)*-2.0);
+	float s=smoothstep(0.35,0.65,sp.b+(n2-0.5)*0.5); if(s>0.01){ vec3 x=texture(s_a,wp.xz/scales.w).rgb; vec4 y=texture(s_n,wp.xz/scales.w); al=mix(al,x,s); nr=mix(nr,y,s); up=mix(up,vec3((y.x-0.5)*2.0,0.0,(y.y-0.5)*-2.0),s); }
+	float r=smoothstep(0.30,0.62,sp.g+(n2-0.5)*0.35);
+	if(r>0.01){
+		vec3 bw=pow(abs(N),vec3(5.0)); bw/=bw.x+bw.y+bw.z; float q=scales.z;
+		vec3 ra=texture(r_a,wp.zy/q).rgb*bw.x+texture(r_a,wp.xz/q).rgb*bw.y+texture(r_a,wp.xy/q).rgb*bw.z; vec3 rb=texture(r_a,wp.zy/(q*5.3)).rgb*bw.x+texture(r_a,wp.xz/(q*5.3)).rgb*bw.y+texture(r_a,wp.xy/(q*5.3)).rgb*bw.z;
+		vec4 rx=texture(r_n,wp.zy/q),ry=texture(r_n,wp.xz/q),rz=texture(r_n,wp.xy/q); vec4 rm=rx*bw.x+ry*bw.y+rz*bw.z;
+		vec3 rn=vec3(0.0,(rx.y-0.5)*-2.0,(rx.x-0.5)*2.0)*bw.x+vec3((ry.x-0.5)*2.0,0.0,(ry.y-0.5)*-2.0)*bw.y+vec3((rz.x-0.5)*2.0,(rz.y-0.5)*-2.0,0.0)*bw.z;
+		vec3 rc=mix(ra*(0.5+1.3*rb/max(vec3(0.05),textureLod(r_a,vec2(0.5),9.0).rgb)*0.4),rb,far*0.5)*tint_r; al=mix(al,rc,r); up=mix(up,rn*1.2,r); nr=mix(nr,rm,r);
+	}
+	al*=0.72+0.56*n1; no=normalize(N+up*mix(1.0,0.25,far)); ro=clamp(mix(0.62,1.0,nr.z),0.45,1.0); ao=mix(0.6,1.0,smoothstep(0.1,0.6,nr.a));
+	float shore=smoothstep(sea+2.2,sea+0.3,wp.y); float wt=max(g_wet*(1.0-r*0.4),shore); al*=mix(1.0,0.55,wt); ro=mix(ro,0.38,wt*0.75);
+	float pd=g_puddle*smoothstep(0.52,0.66,n2+(0.5-nr.a)*0.4)*smoothstep(0.96,0.995,N.y)*(1.0-r); ro=mix(ro,0.04,pd); no=normalize(mix(no,vec3(0.0,1.0,0.0),pd)); al*=mix(1.0,0.6,pd);
+	if(lava_glow>0.0){ float c=smoothstep(0.30,0.05,nr.a)*smoothstep(0.62,0.80,n1)*r; em=vec3(6.0,1.1,0.12)*c*lava_glow; }
+	if(sparkle>0.0){ float k=step(0.997,h21(floor(wp.xz*90.0)))*(1.0-far); ro=mix(ro,0.15,k*sparkle); }
+}
