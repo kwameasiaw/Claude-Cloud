@@ -226,7 +226,7 @@ func _objects():
 		elif kind=="rock":
 			var rk={"alps":"rock","riviera":"rock","iceland":"lava","sakura":"mossy_rock"}.get(id,"sandstone"); var rm=smat("rock",{"tex_a":tex("tex/"+rk+"_a"),"tex_n":tex("tex/"+rk+"_n"),"tint":cfg.tint_r*(Color(1.9,1.8,1.75) if id=="iceland" else Color(1.7,1.55,1.4) if id=="desert" else Color(1,1,1)),"top":{"desert":Color(0.55,0.38,0.22),"iceland":Color(0.17,0.20,0.07),"riviera":Color(0.30,0.28,0.17)}.get(id,Color(0.12,0.16,0.05)),"topk":{"iceland":0.9,"sakura":0.9,"alps":0.6}.get(id,0.45)})
 			for v in 3:
-				var xf=[]; for i in range(v,X.size(),3): xf.append(Transform3D(Basis(Vector3.UP,X[i][2]).scaled(Vector3.ONE*X[i][1]),X[i][0]+Vector3(0,X[i][1]*0.12,0)))
+				var xf=[]; for i in range(v,X.size(),3): xf.append(_seat(X[i][0],X[i][2],X[i][1]))
 				var L=lod_meshes("res://assets/props/rock%d.glb"%v); _multi(L[0],rm,xf,[],34.0*q,72.0); _multi(L[1],rm,xf,[],110.0*q,96.0,34.0*q); _multi(L[2],rm,xf,[],900.0,144.0,110.0*q,q>0.7)
 		elif kind=="tower":
 			Towers.build(self,X,E,id=="desert")
@@ -273,6 +273,11 @@ static func _roof()->ArrayMesh:
 		var nn=(t[1]-t[0]).cross(t[2]-t[0]).normalized(); for p in t: v.append(p); no.append(nn); uv.append(Vector2(p.x+p.z*0.5,p.y))
 		var o=v.size(); ix.append_array([o-3,o-1,o-2])
 	_rf=mesh(v,no,uv,PackedColorArray(),ix); return _rf
+## boulder transform: tilted with the hillside and dug in, so no edge hangs in the air
+func _seat(p:Vector3,yaw:float,s:float)->Transform3D:
+	var e=maxf(1.0,s*0.8); var nn=Vector3(th(p.x-e,p.z)-th(p.x+e,p.z),2.0*e,th(p.x,p.z-e)-th(p.x,p.z+e)).normalized(); var ax=Vector3.UP.cross(nn); var b=Basis(Vector3.UP,yaw).scaled(Vector3.ONE*s)
+	if ax.length()>0.01: b=Basis(ax.normalized(),Vector3.UP.angle_to(nn)*0.85)*b
+	var lo=minf(p.y,minf(minf(th(p.x-e,p.z),th(p.x+e,p.z)),minf(th(p.x,p.z-e),th(p.x,p.z+e)))); return Transform3D(b,Vector3(p.x,lerpf(p.y,lo,0.35)+s*0.10-s*0.25*(1.0-nn.y),p.z))
 ## undergrowth beside the road: bushes, stones, grass blades and wild flowers
 const VERGE={"riviera":{"b":[["leaf_olive",0.34,Color(0.86,0.90,0.72)],["leaf_broad",0.24,Color(0.72,0.78,0.50)]],"st":0.20,"bl":1.0,"tint":Color(0.22,0.27,0.10),"dry":Color(0.44,0.38,0.21),"dk":0.52,"h":0.95,"fl":0.10,"pt":Color(0.62,0.35,0.70)},"alps":{"b":[["leaf_broad",0.22,Color(0.62,0.78,0.45)],["leaf_conifer",0.16,Color(0.85,0.95,0.80)]],"st":0.20,"bl":1.5,"tint":Color(0.12,0.22,0.045),"dry":Color(0.30,0.30,0.10),"dk":0.22,"h":1.05,"fl":0.26,"pt":Color(0.92,0.80,0.20)},"desert":{"b":[["leaf_olive",0.07,Color(0.95,0.85,0.60)]],"st":0.10,"bl":0.10,"tint":Color(0.34,0.30,0.12),"dry":Color(0.52,0.40,0.20),"dk":0.8,"h":1.1,"fl":0.0,"pt":Color.WHITE},"iceland":{"b":[],"st":0.55,"bl":0.55,"tint":Color(0.17,0.21,0.05),"dry":Color(0.34,0.30,0.13),"dk":0.45,"h":0.65,"fl":0.10,"pt":Color(0.42,0.30,0.75)},"sakura":{"b":[["leaf_broad",0.32,Color(0.60,0.76,0.42)],["leaf_sakura",0.12,Color(1.0,0.62,0.78)]],"st":0.14,"bl":1.6,"tint":Color(0.13,0.24,0.05),"dry":Color(0.33,0.32,0.12),"dk":0.18,"h":1.0,"fl":0.20,"pt":Color(0.95,0.90,0.88)}}
 func _verge():
