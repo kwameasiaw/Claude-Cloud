@@ -220,10 +220,10 @@ func _objects():
 		for i in c: var w=o+i*st; X.append([Vector3(a[w],a[w+1],a[w+2]),a[w+3],a[w+4]]); if st>5: E.append([a[w+5],a[w+6] if st>6 else 0.0,a[w+7] if st>7 else 0.0])
 		if trees.has(kind):
 			var keep=1.0 if q>=0.99 else 0.62+0.38*q; var xf=[]; for i in X.size(): if fposmod(i*0.618,1.0)<=keep: xf.append(Transform3D(Basis(Vector3.UP,X[i][2]).scaled(Vector3.ONE*X[i][1]),X[i][0]-Vector3(0,0.15,0)))
-			var tr=0.45 if kind!="sakura" else 0.7; var lm=smat("foliage",{"tex":tex("tex/"+trees[kind].tex),"trans":tr,"snow":0.0,"cov":{"leaf_palm":0.05,"leaf_conifer":0.16}.get(trees[kind].tex,0.28)}); mats.append(lm)
+			var tr=0.45 if kind!="sakura" else 0.7; var lm=smat("foliage",{"tex":tex("tex/"+trees[kind].tex),"trans":tr,"tint":Color(1.30,1.02,1.12) if kind=="sakura" else Color(1,1,1),"snow":0.0,"cov":{"leaf_palm":0.05,"leaf_conifer":0.16}.get(trees[kind].tex,0.28)}); mats.append(lm)
 			var L=lod_meshes("res://assets/props/"+kind+".glb").map(func(m): return with_mats(m,func(nm): return bark if nm=="bark" else lm)); var d0=46.0*q; var d1=112.0*q; var d2=230.0*q
 			_multi(L[0],null,xf,[],d0,72.0); _multi(L[1],null,xf,[],d1,96.0,d0); _multi(L[2],null,xf,[],d2,128.0,d1,q>0.7); var s=float(trees[kind].size); var qm=QuadMesh.new(); qm.size=Vector2(s,s); qm.center_offset=Vector3(0,s*0.5,0)
-			_multi(qm,smat("impostor",{"tex":tex("props/"+kind+"_imp"),"trans":tr*0.7}),xf,[],2600.0,144.0,d2,false,8.0)
+			_multi(qm,smat("impostor",{"tex":tex("props/"+kind+"_imp"),"trans":tr*0.7,"tint":Color(1.30,1.02,1.12) if kind=="sakura" else Color(1,1,1)}),xf,[],2600.0,144.0,d2,false,8.0)
 		elif kind=="rock":
 			var rk={"alps":"rock","riviera":"rock","iceland":"lava","sakura":"mossy_rock"}.get(id,"sandstone"); var rm=smat("rock",{"tex_a":tex("tex/"+rk+"_a"),"tex_n":tex("tex/"+rk+"_n"),"tint":cfg.tint_r*(Color(1.9,1.8,1.75) if id=="iceland" else Color(1.7,1.55,1.4) if id=="desert" else Color(1,1,1)),"top":{"desert":Color(0.55,0.38,0.22),"iceland":Color(0.17,0.20,0.07),"riviera":Color(0.30,0.28,0.17)}.get(id,Color(0.12,0.16,0.05)),"topk":{"iceland":0.9,"sakura":0.9,"alps":0.6}.get(id,0.45)})
 			for v in 3:

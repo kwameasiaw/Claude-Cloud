@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode cull_back,shadows_disabled,specular_disabled;
 // distant mountains: baked eroded normals + cavity (nmap.xy, .z), scanned rock detail, woods, screes and snow by slope and height
-uniform vec3 low:source_color=vec3(0.2,0.25,0.12); uniform vec3 high:source_color=vec3(0.9); uniform vec3 rock:source_color=vec3(0.3,0.28,0.26); uniform float snowline=400.0; uniform float sea=-1000.0; uniform float woods=0.6; uniform float treeline=900.0;
+uniform vec3 low:source_color=vec3(0.2,0.25,0.12); uniform vec3 high:source_color=vec3(0.84); uniform vec3 rock:source_color=vec3(0.3,0.28,0.26); uniform float snowline=400.0; uniform float sea=-1000.0; uniform float woods=0.6; uniform float treeline=900.0;
 uniform sampler2D noise2:repeat_enable,filter_linear_mipmap; uniform sampler2D r_n:repeat_enable,filter_linear_mipmap; uniform sampler2D r_a:source_color,repeat_enable,filter_linear_mipmap; uniform sampler2D nmap:filter_linear_mipmap_anisotropic,repeat_disable;
 varying vec3 wp; varying vec3 wn;
 void vertex(){ wp=VERTEX; wn=NORMAL; }

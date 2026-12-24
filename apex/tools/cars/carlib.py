@@ -177,11 +177,11 @@ class Car:
     def number_plate(s,z,hw=.235,hh=.055):
         r=lambda a,b,c:Polygon([(-a+c,-b),(a-c,-b),(a,-b+c),(a,b-c),(a-c,b),(-a+c,b),(-a,b-c),(-a,-b+c)])
         mv=lambda P:Polygon([(u,v+z) for u,v in P.exterior.coords]); s.tail_solid(mv(r(hw+.012,hh+.012,.012)),'black',.007,.02); s.tail_solid(mv(r(hw,hh,.006)),'plate',.0105,.01)
-    def diffuser(s,ys,x0,ztop,hw,mat='black',zb=.135,lip=True):
+    def diffuser(s,ys,x0,ztop,hw,mat='dark',zb=.150,lip=True):
         """carbon ramp under the tail with swept fins and end fences"""
-        s.tint(Polygon([(-hw,.05),(hw,.05),(hw,ztop),(-hw,ztop)]),'x',(-3,x0-.02),'carbon',mirror=False)
+        s.tint(Polygon([(-hw,.05),(hw,.05),(hw,ztop),(-hw,ztop)]),'x',(-3,x0-.02),'dark',mirror=False)
         xe=float(s.tx(0,ztop))
-        f=Polygon(spl([(x0,zb+.02,'c'),(xe+.16,zb,'c'),(xe+.03,zb+.045),(xe-.005,ztop-.05,'c'),(xe+.02,ztop+.02,'c'),(xe+.22,ztop-.02,'c'),(x0,zb+.09,'c')],6))
+        f=Polygon(spl([(x0,zb+.02,'c'),(xe+.30,zb+.015,'c'),(xe+.13,zb+.075),(xe+.03,zb+.16),(xe-.005,ztop-.045,'c'),(xe+.02,ztop+.02,'c'),(xe+.22,ztop-.02,'c'),(x0,zb+.09,'c')],6))
         for y in ys:
             for sg in((1,-1) if abs(y)>1e-3 else (1,)): s.add_man(prism(f,'y',sg*y-.006,sg*y+.006),mat)
         for sg in(1,-1): s.add_man(prism(f.buffer(.004),'y',sg*hw-.006,sg*hw+.006),mat)

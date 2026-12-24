@@ -12,7 +12,7 @@ static func make(k:String,paint_i:=0,b:=1,player:=true,is_ghost:=false)->CarVis:
 	var v=CarVis.new(); v.key=k; v.ghost=is_ghost; var sp=D.C[k]; var g=load("res://assets/cars/%s.glb"%k).instantiate(); v.add_child(g); v.body=g.find_child("body",true,false); v.wy=sp.rf; v.wyr=sp.rr
 	for n in ["FL","FR","RL","RR"]: v.w.append(g.find_child("wheel_"+n,true,false)); v.cal.append(g.find_child("cal_"+n,true,false))
 	v.paintm=RaceWorld.smat("paint"); v.set_paint(paint_i)
-	v.tail=StandardMaterial3D.new(); v.tail.albedo_color=Color(0.25,0.0,0.0); v.tail.emission_enabled=true; v.tail.emission=Color(1.0,0.02,0.01); v.tail.roughness=0.2; v.drl=StandardMaterial3D.new(); v.drl.albedo_color=Color(0.9,0.95,1); v.drl.emission_enabled=true; v.drl.emission=Color(0.85,0.93,1.0); v.drl.emission_energy_multiplier=3.0
+	v.tail=StandardMaterial3D.new(); v.tail.albedo_color=Color(0.25,0.0,0.0); v.tail.emission_enabled=true; v.tail.emission=Color(1.0,0.006,0.002); v.tail.roughness=0.2; v.tail.emission_energy_multiplier=0.28; v.drl=StandardMaterial3D.new(); v.drl.albedo_color=Color(0.9,0.95,1); v.drl.emission_enabled=true; v.drl.emission=Color(0.85,0.93,1.0); v.drl.emission_energy_multiplier=3.0
 	var p2=v.paintm.duplicate(); if k=="chiron": p2.set_shader_parameter("paint",Color("0a1230")); p2.set_shader_parameter("pearl",Color("2a4a9a"))
 	v.glassm=RaceWorld.smat("glass",{"roof":ROOF[k],"trim":sp.cal if k!="huracan" else Color(0.10,0.30,0.06),"helmet":[Color(0.92,0.92,0.94),Color(0.95,0.75,0.05),Color(0.75,0.05,0.05),Color(0.05,0.18,0.55),Color(0.03,0.03,0.035)][(paint_i*3+D.CARS.find(k))%5]}); v.tyrem=[RaceWorld.smat("tyre",{"radius":sp.rf}),RaceWorld.smat("tyre",{"radius":sp.rr})]; v.discm=RaceWorld.smat("disc")
 	v.set_meta("p2",p2); var cm=RaceWorld.smat("carbon"); var gm=RaceWorld.smat("ghost") if is_ghost else null; var calm=StandardMaterial3D.new(); calm.albedo_color=sp.cal; calm.roughness=0.3; calm.clearcoat_enabled=true; calm.metallic=0.2
@@ -53,7 +53,7 @@ static func make(k:String,paint_i:=0,b:=1,player:=true,is_ghost:=false)->CarVis:
 	v.set_bit(b); return v
 func set_paint(i:int):
 	var sp=D.C[key]; var p=D.PAINTS[i%D.PAINTS.size()]; paintm.set_shader_parameter("paint",sp.paint if p[1]==null else Color(p[1])); paintm.set_shader_parameter("pearl",sp.pearl if p[2]==null else Color(p[2]))
-	_seamc=(sp.paint if p[1]==null else Color(p[1]))*0.42; _seamc.a=1.0
+	_seamc=(sp.paint if p[1]==null else Color(p[1]))*0.52; _seamc.a=1.0
 	if _seam: _seam.albedo_color=_seamc
 	var white=(i%D.PAINTS.size()==0 and key=="jesko") or p[0]=="Bianco"; paintm.set_shader_parameter("metallic",0.12 if white else (0.25 if p[0]=="Nardo" else 0.55))
 func _lights(player:bool):
@@ -108,7 +108,7 @@ func sync(c:RCar,x:Transform3D,night:float,wet:float,light:Color,near:bool):
 	transform=x; var rb=Basis(Vector3.RIGHT,c.pitch)*Basis(Vector3.BACK,-c.roll); body.transform=Transform3D(rb,Vector3(0,c.heave+randf_range(-1,1)*0.006*c.bump*clampf(c.speed*0.05,0,1),0))
 	for i in 4:
 		var st=c.delta if i<2 else 0.0; var B=Basis(Vector3.UP,st); var o=w[i].position; w[i].transform=Transform3D(B*Basis(Vector3.RIGHT,-c.roll_a[i]),o); cal[i].transform=Transform3D(B,cal[i].position)
-	var on=night>0.12 or wet>0.6; var bk=c.brk>0.05 and c.gear>0 or c.locked; tail.emission_energy_multiplier=(9.0 if bk else (2.6 if on else 0.9)); drl.emission_energy_multiplier=lerpf(2.2,7.0,night)
+	var on=night>0.12 or wet>0.6; var bk=c.brk>0.05 and c.gear>0 or c.locked; tail.emission_energy_multiplier=(3.4 if bk else (0.9 if on else 0.28)); drl.emission_energy_multiplier=lerpf(1.1,7.0,night)
 	var sn=clampf(absf(c.vx)/28.0,0,1); _heat=clampf(_heat+(c.brk*clampf(c.speed/50.0,0,1)*0.030-0.006-_heat*0.004),0,1)
 	if near: tyrem[0].set_shader_parameter("spin",sn); tyrem[1].set_shader_parameter("spin",sn); discm.set_shader_parameter("spin",sn); discm.set_shader_parameter("heat",_heat)
 	if _dw!=c.world.id: # road film picks up the colour of the place

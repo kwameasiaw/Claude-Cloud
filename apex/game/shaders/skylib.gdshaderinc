@@ -23,8 +23,8 @@ float dens(vec3 p,bool hi){
 	vec3 q=p*vec3(0.00021,0.00034,0.00021)+vec3(cloud_t*0.0035,0.0,cloud_t*0.0012);
 	float w=texture(noise2,p.xz*0.000032+cloud_t*0.0002).r; vec4 n=textureLod(vol,q,0.0);
 	float h=clamp((p.y-1400.0)/2100.0,0.0,1.0); float env=smoothstep(0.0,0.16,h)*smoothstep(1.0,0.35,h);
-	float cov=mix(0.30,1.02,coverage)+(0.34-0.2*storm)*(w-0.5)+0.16*storm; float d=n.r*env-(1.0-cov)*0.92;
-	if(hi&&d>0.0){ vec4 m=textureLod(vol,q*4.3,0.0); float m2=textureLod(vol,q*13.7,0.0).g; float ff=1.0-smoothstep(3500.0,11000.0,length(p)); d-=((1.0-m.g)*0.20*(0.55+0.45*ff)+0.04*(1.0-ff)+(1.0-mix(0.6,m2,ff))*0.09)*(1.0-clamp(d*1.7,0.0,1.0)); }
+	float cov=mix(0.225,1.02,coverage)+(0.34-0.2*storm)*(w-0.5)+0.16*storm; float d=n.r*env-(1.0-cov)*0.92;
+	if(hi&&d>0.0){ vec4 m=textureLod(vol,q*4.3,0.0); float m2=textureLod(vol,q*9.1,0.0).g; float ff=1.0-smoothstep(3500.0,11000.0,length(p)); d-=((1.0-m.g)*0.21*(0.55+0.45*ff)+0.05*(1.0-ff)+(1.0-mix(0.6,m2,ff))*0.030)*(1.0-clamp(d*1.7,0.0,1.0)); }
 	return clamp(d*3.2,0.0,1.0);
 }
 vec4 clouds(vec3 d,vec3 l,vec3 lcol,vec3 amb,vec2 px){
@@ -37,8 +37,8 @@ vec4 clouds(vec3 d,vec3 l,vec3 lcol,vec3 amb,vec2 px){
 		vec3 p=d*t; float a=dens(p,true);
 		if(a>0.003){
 			float ld=0.0; for(int k=1;k<=4;k++) ld+=dens(p+l*float(k*k)*70.0,false)*float(k)*0.55;
-			float h=clamp((p.y-1400.0)/2100.0,0.0,1.0); float be=exp(-ld*1.5)+0.22*exp(-ld*0.35); float pw=1.0-exp(-a*9.0);
-			vec3 S=lcol*be*mix(1.0,pw,0.45)*ph+amb*(0.40+0.75*h); float dt=exp(-a*st*0.0052); C+=T*S*(1.0-dt); T*=dt; if(T<0.02) break;
+			float h=clamp((p.y-1400.0)/2100.0,0.0,1.0); float be=exp(-ld*1.25)+0.30*exp(-ld*0.32); float pw=1.0-exp(-a*9.0);
+			vec3 S=lcol*be*mix(1.0,pw,0.45)*ph+amb*(0.62+0.60*h); float dt=exp(-a*st*0.0040); C+=T*S*(1.0-dt); T*=dt; if(T<0.02) break;
 		}
 		t+=st;
 	}

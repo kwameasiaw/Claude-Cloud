@@ -23,6 +23,17 @@ xattr -dr com.apple.quarantine "/Applications/APEX World Tour.app"
 
 To update from an older version, quit the game and replace the app in Applications. Records, ghosts and settings are kept.
 
+## What changed in 1.3
+
+A second graphics update, for the Mac app and the browser version. Handling, sounds and rumble are unchanged.
+
+- **Cars:** smoother noses, bumpers, windows and shut lines, wheel arches that fit the tyres, thinner splitters and skirts, and lamps set behind their covers.
+- **Reflections:** paint and glass mirror a skyline that suits the place: trees and hills, dunes, or Tokyo's towers and neon.
+- **Sky:** sharper, softer clouds with clearer blue in dry weather, and the aurora is easier to see over Iceland.
+- **Night:** more light from the city, moon and sky, and deeper red tail lamps.
+- **Scenery:** fewer road cracks, more natural leaves and turf, cleaner villa walls.
+- **Browser version:** glossy paint, neon and headlamp reflections in wet roads, natural contrast, smoother edges, and a sharper picture when the computer has power to spare.
+
 ## What changed in 1.2
 
 A graphics update. Handling, sounds and rumble are unchanged.
