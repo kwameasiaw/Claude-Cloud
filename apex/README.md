@@ -23,6 +23,10 @@ xattr -dr com.apple.quarantine "/Applications/APEX World Tour.app"
 
 To update from an older version, quit the game and replace the app in Applications. Records, ghosts and settings are kept.
 
+## What changed in 1.3.1
+
+- **Turn arrows point the right way.** The corner arrows at the top of the screen were reversed, the arrows along the racing line pointed backwards, and the roadside chevron boards were wrong on left-hand bends.
+
 ## What changed in 1.3
 
 A second graphics update, for the Mac app and the browser version. Handling, sounds and rumble are unchanged.

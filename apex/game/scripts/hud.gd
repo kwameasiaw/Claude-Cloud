@@ -53,8 +53,8 @@ func _draw():
 	_card(S,k)
 ## corner board: which way, how tight, and red when you are carrying too much speed for it
 var _ca:=0.0; var _cd:=0.0; var _ct:=0; var _co:=0.0
-func _corner(c:RCar,S:Vector2,k:float,W:Color):
-	if c.help<=0.0 or c.guard.size()!=c.world.n: return
+## the next bend: x = direction (+1 right, -1 left, 0 none), y = how tight, z = metres ahead. World.kl is positive for LEFT bends.
+static func bend(c:RCar)->Vector3:
 	var w=c.world; var n=w.n; var reach=minf(40.0+c.speed*3.2,260.0); var best=0.0; var at_=0.0
 	for q in range(int(6.0/w.step),int(reach/w.step),4):
 		var kk=w.kl[(c.idx+q)%n]
@@ -62,8 +62,12 @@ func _corner(c:RCar,S:Vector2,k:float,W:Color):
 			if absf(kk)>absf(best): best=kk; at_=q*w.step
 			elif absf(best)>0.0 and absf(kk)<absf(best)*0.8: break
 		elif best!=0.0: break
+	return Vector3(-signf(best),absf(best),at_)
+func _corner(c:RCar,S:Vector2,k:float,W:Color):
+	if c.help<=0.0 or c.guard.size()!=c.world.n: return
+	var w=c.world; var n=w.n; var bd=bend(c); var best=bd.y; var at_=bd.z
 	_ca=move_toward(_ca,1.0 if best!=0.0 else 0.0,get_process_delta_time()*5.0)
-	if best!=0.0: _cd=signf(best); _ct=1+int(absf(best)>0.0075)+int(absf(best)>0.0115); var gi=(c.idx+int(at_/w.step))%n; var vs=lerpf(c.guard[gi],c.guardw[gi],clampf(c.wet*1.15,0,1)); var need=sqrt(vs*vs+2.0*9.0*maxf(at_-8.0,0.0)); _co=lerpf(_co,clampf((c.speed/maxf(need,1.0)-0.92)/0.12,0,1),0.2)
+	if best!=0.0: _cd=bd.x; _ct=1+int(absf(best)>0.0075)+int(absf(best)>0.0115); var gi=(c.idx+int(at_/w.step))%n; var vs=lerpf(c.guard[gi],c.guardw[gi],clampf(c.wet*1.15,0,1)); var need=sqrt(vs*vs+2.0*9.0*maxf(at_-8.0,0.0)); _co=lerpf(_co,clampf((c.speed/maxf(need,1.0)-0.92)/0.12,0,1),0.2)
 	if _ca<=0.02: return
 	var col=ca.lerp(W,0.55).lerp(Color(1,0.18,0.10),_co); col.a=_ca*0.95; var p=Vector2(S.x*0.5,S.y*0.165)
 	for i in _ct: var x=p.x+(i-(_ct-1)*0.5)*34.0*k*_cd; draw_polyline([Vector2(x-9*k*_cd,p.y-20*k),Vector2(x+9*k*_cd,p.y),Vector2(x-9*k*_cd,p.y+20*k)],Color(0,0,0,0.45*_ca),13*k,true); draw_polyline([Vector2(x-9*k*_cd,p.y-20*k),Vector2(x+9*k*_cd,p.y),Vector2(x-9*k*_cd,p.y+20*k)],col,8*k,true)

@@ -375,7 +375,7 @@ func _signs():
 	while c<n:
 		if absf(kk[c])>0.0125 and mini(c,n-c)>75:
 			var sd=1.0 if kk[c]>0 else -1.0; var b=br[c] if sd>0 else bl[c]; var x=Basis(T[c]*sd,Vector3.UP,-R[c]*sd) # arrows point into the turn
-			L.append(Transform3D(x*Basis.from_scale(Vector3(-sd*sd*2.2,1.1,1)),rp(c,sd*(b+0.7),1.55))); c+=5
+			L.append(Transform3D(x*Basis.from_scale(Vector3(2.2*sd,-1.1*sd,1)),rp(c,sd*(b+0.7),1.55))); c+=5
 		else: c+=1
 	var qm=QuadMesh.new(); _multi(qm,m,L,[],500.0,200.0)
 func set_visible_world(v:bool): visible=v
