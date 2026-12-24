@@ -23,6 +23,10 @@ xattr -dr com.apple.quarantine "/Applications/APEX World Tour.app"
 
 To update from an older version, quit the game and replace the app in Applications. Records, ghosts and settings are kept.
 
+## Browser update, 1.3.2 (the Mac app stays on 1.3.1)
+- Sound works: the mixer's master channel had come loose from the speakers in browsers. Looping engine sounds are now seamless too.
+- Smoother: Balanced graphics use the lighter sharpness and edge settings that 1.2 had, and the automatic resolution no longer keeps changing during a race. High and Ultra keep the sharper picture.
+
 ## What changed in 1.3.1
 
 - **Turn arrows point the right way.** The corner arrows at the top of the screen were reversed, the arrows along the racing line pointed backwards, and the roadside chevron boards were wrong on left-hand bends.

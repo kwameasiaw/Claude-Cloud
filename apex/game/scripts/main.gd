@@ -39,14 +39,14 @@ func apply_cfg(rebuild:=false):
 		var m=Window.MODE_FULLSCREEN if cfg.full else Window.MODE_WINDOWED
 		if win.mode!=m: win.mode=m
 	snd.vol("Music",cfg.vm*0.55); snd.vol("SFX",cfg.vs); snd.vol("Engine",cfg.ve); if rebuild and state=="menu": built_q=-1
-	var s=cfg.scale if not cfg.dyn else ([0.60,0.66,0.72,0.80] if not RaceWorld.lite else [0.60,0.75,0.85,0.95])[cfg.quality]; cap=1.0; for x in _vps(): _vp(x,s)
+	var s=cfg.scale if not cfg.dyn else ([0.60,0.66,0.72,0.80] if not RaceWorld.lite else [0.60,0.66,0.85,0.95])[cfg.quality]; cap=1.0; for x in _vps(): _vp(x,s)
 func _vps()->Array:
 	var o=[get_viewport()]
 	for b in boxes: o.append(b.get_child(0))
 	return o
 func _vp(x:Viewport,s:float):
 	if RaceWorld.lite:
-		x.scaling_3d_mode=Viewport.SCALING_3D_MODE_BILINEAR; x.scaling_3d_scale=s; x.msaa_3d=Viewport.MSAA_2X if cfg.quality<1 else Viewport.MSAA_4X; x.mesh_lod_threshold=[3.0,2.0,1.2,0.8][cfg.quality]; x.positional_shadow_atlas_size=[1024,1024,2048,2048][cfg.quality]; RenderingServer.directional_shadow_atlas_set_size([1536,2048,3072,4096][cfg.quality],true); RenderingServer.directional_soft_shadow_filter_set_quality([1,1,2,2][cfg.quality]); return
+		x.scaling_3d_mode=Viewport.SCALING_3D_MODE_BILINEAR; x.scaling_3d_scale=s; x.msaa_3d=Viewport.MSAA_2X if cfg.quality<2 else Viewport.MSAA_4X; x.mesh_lod_threshold=[3.0,2.0,1.2,0.8][cfg.quality]; x.positional_shadow_atlas_size=[1024,1024,2048,2048][cfg.quality]; RenderingServer.directional_shadow_atlas_set_size([1536,2048,3072,4096][cfg.quality],true); RenderingServer.directional_soft_shadow_filter_set_quality([1,1,2,2][cfg.quality]); return
 	x.scaling_3d_mode=Viewport.SCALING_3D_MODE_METALFX_SPATIAL if RenderingServer.get_current_rendering_driver_name()=="metal" else Viewport.SCALING_3D_MODE_FSR; x.scaling_3d_scale=s; x.fsr_sharpness=0.35; x.screen_space_aa=Viewport.SCREEN_SPACE_AA_SMAA if cfg.quality>0 else Viewport.SCREEN_SPACE_AA_FXAA; x.msaa_3d=Viewport.MSAA_DISABLED; x.use_debanding=true; x.mesh_lod_threshold=[2.5,1.6,1.0,0.7][cfg.quality]; x.positional_shadow_atlas_size=[1024,2048,2048,4096][cfg.quality]
 	RenderingServer.directional_shadow_atlas_set_size([2048,3072,4096,6144][cfg.quality],true); RenderingServer.directional_soft_shadow_filter_set_quality([1,2,3,3][cfg.quality]); RenderingServer.positional_soft_shadow_filter_set_quality([1,1,2,3][cfg.quality])
 # ---------------------------------------------------------------- worlds
@@ -344,14 +344,15 @@ func _results():
 	ui.res=R.slice(0,11); ui.stack=[]; ui.page="results"; ui.sel=0; ui.an=0; ui.showing=true; save()
 func _dynres(dt:float):
 	if not cfg.dyn or auto.has("shot"): return
+	if RaceWorld.lite and state=="race" and clock<5.0: acc=0; accn=0; return # start-up hitches are not a reason to lower the resolution
 	acc+=dt; accn+=1
 	if acc<0.75: return
 	var fps=accn/acc; acc=0; accn=0; var vps=_vps() if boxes.is_empty() else _vps().slice(1); var s=vps[0].scaling_3d_scale; var hz=minf(DisplayServer.screen_get_refresh_rate() if DisplayServer.screen_get_refresh_rate()>20 else 60.0,60.0)
 	if fps<hz*0.90: cap=maxf(0.40,s-0.01); s=maxf(0.40,s-(0.10 if fps<hz*0.7 else 0.05)); stable=0
 	else:
 		stable+=0.75
-		if stable>4.0 and s+0.03<=minf(cap,([0.72,0.86,0.95,1.0] if not RaceWorld.lite else [0.75,1.0,1.0,1.0])[cfg.quality]): s+=0.03; stable=1.0
-	if stable>25.0: cap=minf(1.0,cap+0.05); stable=4.1
+		if stable>4.0 and s+0.03<=minf(cap,([0.72,0.86,0.95,1.0] if not RaceWorld.lite else [0.70,0.80,1.0,1.0])[cfg.quality]): s+=0.03; stable=1.0
+	if stable>25.0 and not RaceWorld.lite: cap=minf(1.0,cap+0.05); stable=4.1
 	for x in vps: x.scaling_3d_scale=s
 # ---------------------------------------------------------------- ghost
 func _gf(c:RCar)->String: return "user://ghost_%s_%s.dat"%[c.world.id,c.key]

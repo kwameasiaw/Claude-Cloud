@@ -2,7 +2,7 @@
 # web_build.sh <work dir> : browser build -> dist/apex-web/ and dist/apex-web-netlify.zip (every file under 10 MB)
 set -e; T="$(cd "$(dirname "$0")" && pwd)"; A="$T/.."; W="$1"; "$T/web_project.sh" "$W/proj"
 cd "$W/proj"; godot --headless --import </dev/null >/dev/null 2>&1; mkdir -p "$W/raw"; godot --headless --export-release Web "$W/raw/index.html" </dev/null > "$W/export.log" 2>&1; ! grep -iE "^(SCRIPT )?ERROR" "$W/export.log"
-O="$A/dist/apex-web"; rm -rf "$O"; mkdir -p "$O/data"; cp "$A/web/_headers" "$A/web/thumbnail.jpg" "$O/"; cp "$W/raw/index.js" "$W/raw"/index.audio*.js "$O/"; cp "$W/raw/index.icon.png" "$O/icon.png"; cp "$A/game/CREDITS.txt" "$O/"
+O="$A/dist/apex-web"; rm -rf "$O"; mkdir -p "$O/data"; cp "$A/web/_headers" "$A/web/thumbnail.jpg" "$O/"; cp "$W/raw/index.js" "$W/raw"/index.audio*.js "$O/"; python3 "$T/web_audio.py" "$O/index.js"; cp "$W/raw/index.icon.png" "$O/icon.png"; cp "$A/game/CREDITS.txt" "$O/"
 SITE="$SITE" python3 - "$W/raw" "$O" "$A/web/index.html" <<'P'
 import sys,os,gzip,hashlib,json
 raw,out,page=sys.argv[1:]; N=9_000_000

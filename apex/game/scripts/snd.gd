@@ -11,10 +11,12 @@ static func s(n:String,loop:=false)->AudioStream:
 	c[n]=x; return x
 var music:AudioStreamPlayer; var mname:=""; var amb:={}; var cars:=[]; var one:=[]; var rev:AudioEffectReverb
 func _ready():
-	for b in ["Music","SFX","Engine"]: AudioServer.add_bus(); var i=AudioServer.bus_count-1; AudioServer.set_bus_name(i,b); AudioServer.set_bus_send(i,"Master" if b!="Engine" else "SFX")
+	AudioServer.bus_count=12 # all at once: add_bus() reorders the buses in browsers and cuts Master off from the speakers
+	var nb=0
+	for b in ["Music","SFX","Engine"]: nb+=1; var i=nb; AudioServer.set_bus_name(i,b); AudioServer.set_bus_send(i,"Master" if b!="Engine" else "SFX")
 	rev=AudioEffectReverb.new(); rev.room_size=0.72; rev.damping=0.35; rev.wet=0.0; rev.dry=1.0; rev.spread=1.0; AudioServer.add_bus_effect(AudioServer.get_bus_index("SFX"),rev); var lim=AudioEffectHardLimiter.new(); lim.ceiling_db=-0.6; AudioServer.add_bus_effect(0,lim)
 	for i in 8:
-		AudioServer.add_bus(); var k=AudioServer.bus_count-1; AudioServer.set_bus_name(k,"Pan%d"%i); AudioServer.set_bus_send(k,"Engine"); AudioServer.add_bus_effect(k,AudioEffectPanner.new())
+		var k=4+i; AudioServer.set_bus_name(k,"Pan%d"%i); AudioServer.set_bus_send(k,"Engine"); AudioServer.add_bus_effect(k,AudioEffectPanner.new())
 	music=AudioStreamPlayer.new(); music.bus="Music"; add_child(music)
 	for n in ["wind","rain","tunnel"]: amb[n]=_pl(n,"SFX")
 	for i in 10: var p=AudioStreamPlayer.new(); p.bus="SFX"; add_child(p); one.append(p)
