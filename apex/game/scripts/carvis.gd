@@ -58,7 +58,7 @@ func set_paint(i:int):
 	var white=(i%D.PAINTS.size()==0 and key=="jesko") or p[0]=="Bianco"; paintm.set_shader_parameter("metallic",0.12 if white else (0.25 if p[0]=="Nardo" else 0.55))
 func _lights(player:bool):
 	for sx in ([-0.62,0.62] if player else [0.0]):
-		var l=SpotLight3D.new(); l.position=Vector3(sx,0.66,-2.15); l.rotation=Vector3(deg_to_rad(-3.2),deg_to_rad(-sx*4.0),0); l.spot_range=110 if player else 55; l.spot_angle=36 if player else 34; l.spot_angle_attenuation=1.4; l.spot_attenuation=0.75; l.light_color=Color(0.90,0.95,1.0); l.light_energy=60; l.shadow_enabled=player and sx<0; l.visible=false; l.light_volumetric_fog_energy=0.6; l.shadow_bias=0.05; add_child(l); heads.append(l)
+		var l=SpotLight3D.new(); l.position=Vector3(sx,0.66,-2.15); l.rotation=Vector3(deg_to_rad(-5.0),deg_to_rad(-sx*4.0),0); l.spot_range=110 if player else 55; l.spot_angle=52 if player else 48; l.spot_angle_attenuation=4.5; l.spot_attenuation=0.75; l.light_color=Color(0.90,0.95,1.0); l.light_energy=60; l.shadow_enabled=player and sx<0; l.visible=false; l.light_volumetric_fog_energy=0.6; l.shadow_bias=0.05; add_child(l); heads.append(l)
 	brakeL=OmniLight3D.new(); brakeL.position=Vector3(0,0.6,3.0); brakeL.omni_range=4.2; brakeL.layers=bit; brakeL.light_color=Color(1,0.05,0.02); brakeL.visible=false; add_child(brakeL)
 ## shut lines: a dark shade of the body colour, not black, so thin gaps stay calm at a distance
 var _seam:StandardMaterial3D
@@ -114,7 +114,7 @@ func sync(c:RCar,x:Transform3D,night:float,wet:float,light:Color,near:bool):
 	if _dw!=c.world.id: # road film picks up the colour of the place
 		_dw=c.world.id
 		for pm in [paintm,get_meta("p2")]: pm.set_shader_parameter("dirt",0.30+0.55*float(c.world.cfg.dust)); pm.set_shader_parameter("dirt_col",light)
-	for l in heads: l.visible=on and near; l.light_energy=lerpf(12.0,70.0,night)
+	for l in heads: l.visible=on and near; l.light_energy=lerpf(18.0,110.0,night)
 	brakeL.visible=near and on; brakeL.light_energy=0.35*(2.6 if bk else 0.7)
 	for m in _sm: m.emission_enabled=false
 	var sl=maxf(maxf(c.slip[2],c.slip[3]),maxf(c.slip[0],c.slip[1])*0.7); smoke.emitting=near and c.speed>1.0 and (sl>0.22 and c.wet<0.35 or c.offroad>0.2 and c.speed>9.0); _sm[0].albedo_color=(Color(0.86,0.86,0.88) if c.offroad<0.2 else light); smoke.amount_ratio=clampf(sl*1.2+c.offroad,0.15,1.0)

@@ -58,11 +58,11 @@ func _apply(o):
 	for k in ps: dm.set_shader_parameter(k,ps[k])
 	if o.tick%30==1 or o.full>0 or lightning>0.0 or o.get("lit",false):
 		for k in ps: sm.set_shader_parameter(k,ps[k])
-		sm.set_shader_parameter("aurora",c.get("aurora",0.0)*(1.0-storm)); sm.set_shader_parameter("exposure",1.0+lightning*1.8); o.lit=lightning>0.0
+		sm.set_shader_parameter("aurora",c.get("aurora",0.0)*(1.0-storm)); sm.set_shader_parameter("exposure",1.0+lightning*1.2); o.lit=lightning>0.0
 	var day=smoothstep(-0.035,0.06,el); var shade=1.0-0.90*storm; var hidden=lerpf(1.0,0.55,smoothstep(0.5,0.9,cv))
 	if day>0.001: L.light_color=warm; L.light_energy=3.3*day*lerpf(0.72,1.0,smoothstep(0.03,0.35,el))*shade*hidden; L.look_at_from_position(Vector3.ZERO,-Vector3(s.x,maxf(s.y,0.035),s.z).normalized(),Vector3.UP); L.light_angular_distance=lerpf(0.5,4.0,storm)
 	else: L.light_color=Color(0.55,0.68,1.0); L.light_energy=0.62*night*(1.0-storm*0.6); L.look_at_from_position(Vector3.ZERO,-moon,Vector3.UP)
-	L.light_volumetric_fog_energy=lerpf(1.2,2.6,smoothstep(0.35,0.03,el)); L.light_energy+=lightning*2.5
+	L.light_volumetric_fog_energy=lerpf(1.2,2.6,smoothstep(0.35,0.03,el)); L.light_energy+=lightning*1.5
 	var fd=c.fog*(1.0+2.2*storm+5.0*rain+0.8*smoothstep(0.3,0.0,absf(el))); e.fog_density=fd; var fc=Color(0.55,0.66,0.80).lerp(Color(0.80,0.52,0.36),smoothstep(0.28,0.02,el)).lerp(Color(0.44,0.47,0.50),storm); fc=fc.lerp(Color(0.020,0.028,0.050)+c.city*0.05,night); e.fog_light_color=fc; e.fog_light_energy=lerpf(0.75,1.0,night)*(1.0-0.45*storm*(1.0-night)); e.fog_sun_scatter=0.16*day*(1.0-storm)
 	e.volumetric_fog_density=0.0008+0.0035*smoothstep(0.35,0.02,absf(el))*(1.0-storm)+0.010*rain+0.0022*night; e.volumetric_fog_albedo=Color(0.9,0.92,0.95)
 	e.ambient_light_sky_contribution=1.0-0.3*night; e.ambient_light_energy=lerpf(1.25 if RaceWorld.lite else 1.08,float(c.get("amb",1.5))*(1.35 if RaceWorld.lite else 1.9),night)*(1.0+0.9*storm*night+0.35*night); var gl=(Color(0.055,0.075,0.120)+c.city*0.75)/maxf(0.01,0.3*e.ambient_light_energy); gl.a=1.0; e.ambient_light_color=gl; e.tonemap_exposure=lerpf(lerpf(1.0,1.55,smoothstep(0.30,0.0,el)),1.45,night)*lerpf(1.0,1.95,storm*(1.0-night))*(lerpf(1.20,1.75,night) if RaceWorld.lite else 1.0+0.30*night); e.adjustment_saturation=lerpf(1.10,0.98,storm*0.7)*(0.92 if RaceWorld.lite else 1.0)
