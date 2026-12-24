@@ -128,7 +128,7 @@ func _strip(i0:int,i1:int,lats:Callable,uvm:Callable)->ArrayMesh:
 	return mesh(v,no,uv,col,ix)
 func rp(c:int,lat:float,dy:=0.0)->Vector3: return Vector3(P[c].x+R[c].x*lat,P[c].y+lat*bank[c]+dy,P[c].z+R[c].z*lat)
 func _road():
-	var rm=smat("road",{"a_a":tex("tex/asphalt_a"),"a_n":tex("tex/asphalt_n"),"tint":cfg.road,"centre_col":cfg.centre,"centre_mode":2.0 if id in ["desert","tokyo"] else 1.0,"dust":cfg.dust,"dust_col":Color(0.72,0.52,0.32) if id=="desert" else Color(0.40,0.36,0.28),"track_len":length,"glow_lines":cfg.get("neon",0.0)}); mats.append(rm)
+	var rm=smat("road",{"a_a":tex("tex/asphalt_a"),"a_n":tex("tex/asphalt_n"),"tint":cfg.road,"centre_col":cfg.centre,"centre_mode":2.0 if id in ["desert","tokyo"] else 1.0,"dust":cfg.dust,"dust_col":Color(0.72,0.52,0.32) if id=="desert" else Color(0.40,0.36,0.28),"track_len":length,"glow_lines":cfg.get("neon",0.0)}); mats.append(rm); roadm=rm
 	var vm=ground_mat("verge"); mats.append(vm); var fr=[-1.0,-0.5,0.0,0.5,1.0]
 	var i=0
 	while i<n:
@@ -393,6 +393,12 @@ func light_lamps(p:Vector3,v:float,count:=12):
 			l.set_meta("k",k)
 			if id=="tokyo": l.light_color=[Color(0.86,0.93,1.0),Color(1.0,0.35,0.65),Color(0.86,0.93,1.0),Color(0.35,0.75,1.0)][k%4]
 			l.global_transform=Transform3D(Basis(Vector3.RIGHT,-PI*0.5),lamps[k])
+var roadm:ShaderMaterial; var _wetm:ShaderMaterial
+## browser renderer only: mirror of the scene in the wet road (the Mac renderer has its own); off when dry, so it costs nothing then
+func wet_mirror(on:bool):
+	if not lite or roadm==null or (roadm.next_pass!=null)==on: return
+	if on and _wetm==null: _wetm=smat("wetroad",{"a_n":tex("tex/asphalt_n")}); _wetm.render_priority=-20
+	roadm.next_pass=_wetm if on else null
 func night(v:float):
 	if has_meta("lamp"): get_meta("lamp").emission_energy_multiplier=v*9.0
 	if has_meta("tt"): get_meta("tt").emission_energy_multiplier=0.03+v*1.1

@@ -44,7 +44,7 @@ def fillet_section(P,R,B,ns=9,nf=7):
     for i in range(K-1):
         s,e=ex[i],ent[i+1]; d=e-s; n=np.array([d[1],-d[0]]); 
         for u in np.linspace(0,1,ns+1)[1:]:
-            out.append(s+d*u+n*B[i]*4*u*(1-u))
+            out.append(s+d*u+n*B[i]*(4*u*(1-u) if i<K-2 else .9*u*(2-u))) # the centre segment crowns: no valley down the middle
         if i+1<K-1:
             for u in np.linspace(0,1,nf+1)[1:]:
                 out.append((1-u)**2*ent[i+1]+2*u*(1-u)*P[i+1]+u*u*ex[i+1])
@@ -65,7 +65,7 @@ class Body:
         rows=[]
         for i in range(nst):
             P=np.stack([Y[:,i],Z[:,i]],1); q=fillet_section(P,R[:,i],B[:,i])
-            qx=np.interp(np.linspace(0,1,len(q)),np.linspace(0,1,K),xo[:,i])
+            al=np.r_[0,np.cumsum(np.linalg.norm(np.diff(q,axis=0),axis=1))]; kl=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]; qx=np.interp(al/al[-1],kl/kl[-1],xo[:,i]) # by distance, so tight corners stay in line
             rows.append(np.stack([xs[i]-bow[i]*(np.abs(q[:,0])/W)**p+qx,np.maximum(q[:,0],0),q[:,1]],1))
         G=np.array(rows)
         def cap(r0,sg):
@@ -89,12 +89,21 @@ class Body:
         if trim: 
             V[:,:,0]=np.clip(V[:,:,0],s.G[:,:,0].min()+trim,s.G[:,:,0].max()-trim)
         P=V.reshape(-1,3); N=s.N.reshape(-1,3); c0=V[0].mean(0); c1=V[-1].mean(0)
-        P=np.vstack([P,c0,c1]); N=np.vstack([N,[-1,0,0],[1,0,0]]); F=[]
+        def seal(r,sg): # zip the pinched end along its own curve: a fan from the middle would cut across the grille
+            q=V[r]; M=m//2+1; iw=int(np.argmax(q[:M,1])); lo=[k%m for k in range(m-iw,m+iw+1)]; hi=list(range(m-iw,iw-1,-1)); a=b=0; T=[]
+            while a<len(lo)-1 or b<len(hi)-1:
+                if b>=len(hi)-1 or (a<len(lo)-1 and q[lo[a+1],1]<=q[hi[b+1],1]): t=(lo[a],lo[a+1],hi[b]); a+=1
+                else: t=(lo[a],hi[b+1],hi[b]); b+=1
+                if len(set(t))==3: T.append(t)
+            return np.array(T)[:,::sg]+r*m
+        F=[]
         i,j=np.meshgrid(np.arange(n-1),np.arange(m),indexing='ij'); i=i.ravel(); j=j.ravel(); k=(j+1)%m
         a=i*m+j;b=i*m+k;c=(i+1)*m+k;d=(i+1)*m+j
         F=np.concatenate([np.stack([a,b,c],1),np.stack([a,c,d],1)])
-        j=np.arange(m);k=(j+1)%m
-        F=np.concatenate([F,np.stack([np.full(m,n*m),k,j],1),np.stack([np.full(m,n*m+1),(n-1)*m+j,(n-1)*m+k],1)])
+        F0=F
+        for s0,s1 in((1,1),(1,-1),(-1,1),(-1,-1)): # pick the winding that closes the shell
+            F=np.concatenate([F0,seal(0,s0),seal(n-1,s1)]); e=np.concatenate([F[:,[0,1]],F[:,[1,2]],F[:,[2,0]]]); k=e[:,0]*(n*m)+e[:,1]
+            if len(np.unique(k))==len(k): break
         return P,N,F
 
 def to_man(P,F,N=None):
@@ -185,6 +194,7 @@ class Car:
         return c
     def patch(s,poly,axis,rng,depth,mat,gap=0.003,floor='dark',keep=True,sink=0.0,mirror=True):
         """uniform-depth recess with an inset cover plate made of the original surface"""
+        if not (axis=='x' and rng[1]<0): poly=ease(poly,mat=='glass')
         c=s.region(poly,axis,rng,mirror); cid=c.as_original(); s.src[cid.original_id()]=floor
         inn=s.inn(depth); s.src[inn.original_id()]=floor
         shell=(cid-inn) if s.tail and axis=='x' and rng[1]<0 else (cid^s.B0)-inn  # tail: cut past the skin so no coincident faces are left
@@ -200,14 +210,37 @@ class Car:
         for i in range(n):
             p=s.parts[i]
             if p[0]=='man' and p[4]==0: s.parts[i]=('man',p[1]-M,*p[2:])
-    def line(s,pts,axis,rng,w=0.004,depth=0.012,mirror=True,mat='dark',closed=False):
-        l=LineString(pts) if not closed else Polygon(pts).exterior
-        s.patch(l.buffer(w/2,cap_style='flat'),axis,rng,depth,mat,keep=False,mirror=mirror,floor=mat)
+    def line(s,pts,axis,rng,w=0.004,depth=0.012,mirror=True,mat='seam',closed=False,clip=None):
+        pts=np.asarray(pts,float); pts=soft(pts,False) if not closed and 3<=len(pts)<=12 else pts
+        l=LineString(pts) if not closed else Polygon(pts).exterior; q=l.buffer(w/2,cap_style='flat')
+        if clip is not None: q=q.intersection(Polygon(clip).buffer(-.001))
+        s.patch(q,axis,rng,depth,mat,keep=False,mirror=mirror,floor=mat)
+    def onbody(s,A,axis='y',up=.004):
+        """points (x,z) -> on the flank, or (x,y) -> on the roof, standing 'up' proud of the skin"""
+        P,N,F=s.body.mesh(); i,j,k={'y':(0,2,1),'z':(0,1,2),'x':(1,2,0)}[axis]; T=P[F]; TN=N[F]; out=[]
+        for a,b in A:
+            for tr in range(60):
+                p=T[:,:,[i,j]]-[a,b]; c=[p[:,(m+1)%3,0]*p[:,(m+2)%3,1]-p[:,(m+1)%3,1]*p[:,(m+2)%3,0] for m in range(3)]; d=c[0]+c[1]+c[2]; ok=(np.abs(d)>1e-12)&(np.minimum.reduce([x*np.sign(d) for x in c])>=-1e-12)
+                if ok.any(): break
+                b=b-.004*np.sign(b) # off the top edge: slide back on
+            w=np.stack(c,1)[ok]/d[ok][:,None]; h=(T[ok][:,:,k]*w).sum(1); up_=up; m=int(np.argmax(h)); n=(TN[ok][m]*w[m][:,None]).sum(0); n/=np.linalg.norm(n)+1e-9
+            q=np.zeros(3); q[i]=a; q[j]=b; q[k]=h[m]; out.append(q+n*up)
+        return np.array(out)
+    def splitter(s,xc,k,yw,p,z,xb=1.72,t=.020,curl=.075,mat='carbon'):
+        """thin lofted front lip: rounded nose, ends that sweep up and die into the arch"""
+        S=[]
+        for y in np.linspace(-yw,yw,61):
+            a=abs(y)/yw; e=max(0,(a-.80)/.20); x=xc-k*a**p-.05*e*e; c=max(.16,x-xb); S.append((y,x,z+curl*e*e,c,-1.5,t*(1-.45*e)/c,0))
+        P,F=wing(S); s.add(P,F,mat)
+    def skirt(s,K,z,hw=.075,ht=.011,mat='carbon'):
+        """tapered sill blade following outer edge knots K=[(x,y)..]"""
+        xs=np.linspace(K[0][0],K[-1][0],60); k=np.array(sorted(K)); y=np.interp(xs,k[:,0],k[:,1]); y=gaussian_filter1d(y,3,mode='nearest'); u=np.linspace(0,1,60); e=np.minimum(1,np.minimum(u,1-u)/.16); f=np.sqrt(np.clip(1-(1-e)**2,0.004,1))
+        P,F=sweep(np.stack([xs,y-hw*(.35+.65*f),z+.030*(1-f)+.02*u],1),hw*f,ht*(.35+.65*f)); s.add(P,F,mat,mirror=True)
     def tint(s,poly,axis,rng,mat,mirror=True,gap=0.0):
         """recolour region of the surface flush"""
         s.patch(poly,axis,rng,0.006,mat,gap=gap,floor=mat,mirror=mirror)
     def cut(s,poly,axis,rng,mat='dark',mirror=True):
-        c=s.region(poly,axis,rng,mirror).as_original(); s.src[c.original_id()]=mat; s.trimcov(c); s.B=s.B-c
+        c=s.region(ease(poly) if axis!='x' or rng[1]>0 else poly,axis,rng,mirror).as_original(); s.src[c.original_id()]=mat; s.trimcov(c); s.B=s.B-c
     def cutman(s,M,mat='dark'):
         M=M.set_properties(3,lambda p,o:[0,0,0]).as_original(); s.src[M.original_id()]=mat; s.trimcov(M); s.B=s.B-M
     def add(s,P,F,mat,N=None,mirror=False,smooth=40):
@@ -222,7 +255,7 @@ class Car:
         P,F=revolve([(r,0),(r,l),(r*.86,l+.004),(r*.80,l-.012),(r*.80,0)],32); s.add(P[:,[1,0,2]]*[-1,1,1]+c,F[:,::-1],mat,mirror=mirror)
         P,F=revolve([(r*.82,l*.35),(.0005,l*.35),(.0005,l*.25),(r*.82,l*.25)],32); s.add(P[:,[1,0,2]]*[-1,1,1]+c,F[:,::-1],'dark',mirror=mirror)
     def collect(s):
-        out={}
+        D=s.B.decompose(); s.B=max(D,key=lambda d:d.volume()); out={}
         def push(mat,P,N,F):
             o=out.setdefault(mat,[[],[],[],0]); o[0].append(P);o[1].append(N);o[2].append(F+o[3]);o[3]+=len(P)
         def man(M,src,default,sink=0.0):
@@ -282,6 +315,28 @@ def tube(path,r,n=10):
         G.append(p+rr*(np.cos(th)[:,None]*a+np.sin(th)[:,None]*b))
     P,F=grid(np.array(G),cv=True); k=len(P); m=len(path)
     P=np.vstack([P,path[0],path[-1]]); j=np.arange(n); F=np.vstack([F,np.stack([np.full(n,k),(j+1)%n,j],1),np.stack([np.full(n,k+1),(m-1)*n+j,(m-1)*n+(j+1)%n],1)])
+    return P,F
+def soft(P,closed,it=3,k=.22):
+    """Chaikin corner cutting: straight runs stay straight, corners turn into tight curves"""
+    P=np.asarray(P,float)
+    for _ in range(it):
+        A=P if closed else P[:-1]; B=np.roll(P,-1,0) if closed else P[1:]; Q=np.stack([A*(1-k)+B*k,A*k+B*(1-k)],1).reshape(-1,2); P=Q if closed else np.vstack([P[0],Q[1:-1],P[-1]])
+    return P
+def ease(p,glass=False,r=.010):
+    p=Polygon(p) if isinstance(p,np.ndarray) else p
+    if p.geom_type!='Polygon' or len(p.interiors): return p
+    q=np.array(p.exterior.coords)[:-1]
+    if glass and len(q)<=16: return Polygon(soft(q,True))
+    if len(q)>16: return p
+    w=np.ptp(q,0).min(); r=min(r,w*.18); e=p.buffer(-r,quad_segs=4).buffer(2*r,quad_segs=4).buffer(-r,quad_segs=4); return e if e.geom_type=='Polygon' and e.area>.8*p.area else p
+def sweep(path,hw,ht,n=24,pw=.55):
+    """flat superelliptic section swept along a path"""
+    path=np.asarray(path,float); t=np.gradient(path,axis=0); t/=np.linalg.norm(t,axis=1,keepdims=True); th=np.linspace(0,2*np.pi,n,endpoint=False); f=lambda v:np.sign(v)*np.abs(v)**pw; G=[]
+    for p,d,a,b in zip(path,t,hw,ht):
+        s=np.cross(d,[0,0,1.]); s/=np.linalg.norm(s); u=np.cross(s,d); G.append(p+(f(np.cos(th))*a)[:,None]*s+(f(np.sin(th))*b)[:,None]*u)
+    G=np.array(G); P,F=grid(G,cv=True); k=len(P); m=len(G); j=np.arange(n); P=np.vstack([P,G[0].mean(0),G[-1].mean(0)])
+    F=np.vstack([F,np.stack([np.full(n,k),(j+1)%n,j],1),np.stack([np.full(n,k+1),(m-1)*n+j,(m-1)*n+(j+1)%n],1)]); v=P[F]
+    if (v[:,0]*np.cross(v[:,1],v[:,2])).sum()<0: F=F[:,::-1]
     return P,F
 def rnd(p,r=.028):
     """soften the corners of a side plate"""
@@ -378,7 +433,7 @@ def spokes(n,mat,rh,secs,face_mat=None,twist=0.0,split=0.0,centre='metal',cr=0.0
 # ---------- GLB ----------
 MATS={'paint':((.8,.8,.8),.3,.25),'paint2':((.02,.02,.02),.2,.3),'carbon':((.03,.03,.032),.1,.35),'black':((.012,.012,.013),0,.12),'glass':((.01,.012,.014),0,.03),'dark':((.008,.008,.009),0,.7),
 'mesh':((.02,.02,.02),.4,.5),'lens':((.6,.65,.7),0,.02),'lampin':((.05,.05,.055),.6,.3),'drl':((1,1,1),0,.3),'tail':((.5,.0,.0),0,.2),'tailglass':((.12,.0,.004),0,.06),'metal':((.7,.7,.72),1,.25),'accent':((.8,.02,.02),0,.3),
-'tyre':((.018,.018,.018),0,.85),'rim':((.05,.05,.055),.8,.35),'rim2':((.6,.6,.62),1,.25),'disc':((.35,.33,.31),.9,.35),'caliper':((.75,.02,.02),0,.3),'plate':((.8,.8,.8),0,.5),'interior':((.12,.1,.09),0,.8),'badge':((.8,.65,.1),.3,.3),'bronze':((.55,.4,.27),1,.3)}
+'tyre':((.018,.018,.018),0,.85),'rim':((.05,.05,.055),.8,.35),'rim2':((.6,.6,.62),1,.25),'disc':((.35,.33,.31),.9,.35),'caliper':((.75,.02,.02),0,.3),'plate':((.8,.8,.8),0,.5),'interior':((.12,.1,.09),0,.8),'badge':((.8,.65,.1),.3,.3),'bronze':((.55,.4,.27),1,.3),'seam':((.1,.1,.1),0,.6)}
 def write_glb(path,nodes):
     """nodes: list of (name,translation(car space),{mat:(P,N,F)})"""
     buf=bytearray();bv=[];acc=[];mats=[];mi={};meshes=[];nd=[]

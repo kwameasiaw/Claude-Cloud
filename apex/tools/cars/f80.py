@@ -16,7 +16,7 @@ def build():
     C=Car('f80',B,tail=(-2.258,.030,2.4,.06)); S=(.35,1.2); X=(1.5,2.7); XR=(-2.7,-1.8)
     for x,r in((xf,Rf+.034),(xr,Rr+.034)): C.arch(x,r,r-.03)
     # cabin: black upper with glazing
-    C.patch(np.array([(1.02,.765),(.62,.93),(.25,1.035),(-.10,1.06),(-.50,1.03),(-.62,.86),(-.35,.835),(.15,.79),(.6,.77)]),'y',(.36,1.1),.02,'glass',gap=.003)
+    dlo=np.array([(1.02,.765),(.62,.93),(.25,1.035),(-.10,1.06),(-.50,1.03),(-.62,.86),(-.35,.835),(.15,.79),(.6,.77)]); C.patch(dlo,'y',(.36,1.1),.02,'glass',gap=.003)
     C.patch(Polygon([(1.33,0),(1.26,.36),(1.05,.52),(.62,.53),(.22,.47),(.25,.25),(.26,0),(.25,-.25),(.22,-.47),(.62,-.53),(1.05,-.52),(1.26,-.36)]),'z',(.65,1.3),.02,'glass',mirror=False,gap=.002)
     C.tint(Polygon([(.23,.0),(.19,.46),(-.40,.44),(-.52,.40),(-.52,-.40),(-.40,-.44),(.19,-.46)]),'z',(.8,1.3),'black',mirror=False)
     C.line([(-.36,.80),(-.44,1.07)],'y',(.36,1.1),w=.05,mat='paint')
@@ -37,15 +37,15 @@ def build():
     C.cut(np.array([(.47,.20),(.51,.405),(.79,.43),(.80,.20)]),'x',(1.95,2.7),'mesh')
     C.cut(np.array([(.865,.23),(.865,.40),(.905,.40),(.905,.23)]),'x',(1.7,2.7),'dark')
     C.add_man(hull_box((2.0,-.16,.355),(2.36,.16,.372)),'paint')
-    sp=np.array([(2.45-.22*(abs(y)/1.0)**2.4,y) for y in np.linspace(-.99,.99,41)]+[(1.72,.99),(1.72,-.99)]); C.add_man(prism(sp,'z',.09,.113),'carbon')
-    sp2=np.array([(2.40-.22*(abs(y)/1.0)**2.4,y) for y in np.linspace(-.44,.44,21)]+[(1.9,.44),(1.9,-.44)]); C.add_man(prism(sp2,'z',.150,.172),'paint')
+    C.splitter(2.45,.22,.965,2.4,.102)
+    P,F=wing([(y,2.40-.22*(abs(y)/1.0)**2.4,.162,.40,-1,.045,0) for y in np.linspace(-.44,.44,21)]); C.add(P,F,'paint')
     # flanks: deep undercut black lower door, Scudetto on the front wing
     C.patch(np.array([(.62,.18),(.56,.33),(.10,.46),(-.45,.52),(-.86,.50),(-.93,.20)]),'y',S,.02,'black',keep=True,gap=.003)
     C.cut(np.array([(-.55,.70),(-.98,.79),(-1.02,.66),(-.80,.60)]),'y',(.80,1.1),'dark')
     C.line([(.70,.765),(.72,.55),(.66,.22)],'y',S,w=.006); C.line([(-.42,.82),(-.52,.62),(-.40,.51)],'y',S); 
     sh=lambda k:np.array([(.835+k*x,.545+k*z) for x,z in((-.040,.055),(.040,.055),(.040,-.005),(.022,-.045),(0,-.062),(-.022,-.045),(-.040,-.005))])
     C.patch(sh(1),'y',(.8,1.1),.004,'badge',gap=0,sink=-.0015); C.patch(np.array([(.822,.52),(.848,.52),(.853,.555),(.840,.585),(.822,.57)]),'y',(.8,1.1),.004,'dark',gap=0,sink=-.0022)
-    sk=Polygon([(.72,.80),(-.92,.80),(-.95,1.02),(-.6,.985),(.2,.955),(.72,1.0)]); m=prism(sk,'z',.09,.118); C.add_man(m,'carbon'); C.add_man(m.mirror([0,1,0]),'carbon')
+    C.skirt([(.74,.975),(.2,.935),(-.6,.965),(-.93,1.0)],.106)
     # rear: full-width black visor with a floating light blade, louvred lower fascia, centre pipe, diffuser
     bd=Polygon([(-.875,.655),(-.86,.775),(.86,.775),(.875,.655),(.70,.635),(-.70,.635)]); C.patch(bd,'x',XR,.05,'dark',mirror=False,keep=False)
     C.tail_solid(bd.buffer(.003).difference(bd.buffer(-.008)),'black',.002,.05)
@@ -57,9 +57,9 @@ def build():
     a=C.tail; C.tail=(a[0]-.006,*a[1:]); C.number_plate(.415,.225,.050); C.tail=a
     C.diffuser([.12,.29,.46,.63],-1.66,.408,.80)
     wy=np.linspace(-.90,.90,41); P,F=wing([(y,-1.98,.965-.045*(abs(y)/.9)**8,.36,9,.09,-.04) for y in wy]); C.add(P,F,'paint')
-    for sg in(1,-1): C.add_man(prism(rnd([(-2.00,.78),(-2.16,.78),(-2.25,.945),(-2.08,.96)]),'y',*( (.50,.512) if sg>0 else(-.512,-.50))),'carbon')
+    for sg in(1,-1): C.add_man(prism(rnd([(-2.03,.78),(-2.12,.78),(-2.235,.945),(-2.15,.955)],.012),'y',*( (.50,.512) if sg>0 else(-.512,-.50))),'carbon')
     for sg in(1,-1): C.add_man(prism(rnd([(-1.95,.87),(-2.22,.85),(-2.36,.91),(-2.39,1.02),(-2.0,.975)],.035),'y',*((.895,.907) if sg>0 else(-.907,-.895))),'paint')
     mir(C,.86,.97,.90,mat='black')
     d=lambda:spokes(5,'rim',.05,[(0,.040,.60,.04,0),(.35,.030,.70,.034,0),(.75,.022,.86,.03,0),(1,.020,.93,.03,0)],centre='badge',cr=.030)
     f=make_wheel(Rf,.285,.262,d(),lip_mat='rim2',cal_mat='caliper',disc=.205); r=make_wheel(Rr,.345,.270,d(),lip_mat='rim2',cal_mat='caliper',disc=.198)
-    return C,dict(wb=WB,tf=1.70,tr=1.665,rf=Rf,rr=Rr,front=f,rear=r,paint='c40d18')
+    return C,dict(wb=WB,tf=1.66,tr=1.62,rf=Rf,rr=Rr,front=f,rear=r,paint='c40d18')

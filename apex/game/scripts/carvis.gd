@@ -40,9 +40,11 @@ static func make(k:String,paint_i:=0,b:=1,player:=true,is_ghost:=false)->CarVis:
 				"rim2": m=std("rim2",Color(0.035,0.035,0.038),0.8,0.30,{"clearcoat_enabled":true})
 				"disc": m=v.discm
 				"plate": m=_plate(mi.mesh,i,k)
+				"seam": m=v.seam()
 				"badge": m=std("badge",Color(0.85,0.70,0.15),0.6,0.3)
 				"bronze": m=std("bronze",Color(0.45,0.30,0.16),1.0,0.32)
 				_: m=std("dark",Color(0.015,0.015,0.016),0.0,0.75)
+			if RaceWorld.lite and not gm and nm in ["paint","paint2","carbon","black","tailglass","accent"] and m.next_pass==null: m.next_pass=coat(0.55 if nm=="carbon" else 1.0)
 			mi.set_surface_override_material(i,gm if gm else m)
 		mi.lod_bias=6.0 if player else 1.6
 		if gm: mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -51,11 +53,22 @@ static func make(k:String,paint_i:=0,b:=1,player:=true,is_ghost:=false)->CarVis:
 	v.set_bit(b); return v
 func set_paint(i:int):
 	var sp=D.C[key]; var p=D.PAINTS[i%D.PAINTS.size()]; paintm.set_shader_parameter("paint",sp.paint if p[1]==null else Color(p[1])); paintm.set_shader_parameter("pearl",sp.pearl if p[2]==null else Color(p[2]))
+	_seamc=(sp.paint if p[1]==null else Color(p[1]))*0.42; _seamc.a=1.0
+	if _seam: _seam.albedo_color=_seamc
 	var white=(i%D.PAINTS.size()==0 and key=="jesko") or p[0]=="Bianco"; paintm.set_shader_parameter("metallic",0.12 if white else (0.25 if p[0]=="Nardo" else 0.55))
 func _lights(player:bool):
 	for sx in ([-0.62,0.62] if player else [0.0]):
 		var l=SpotLight3D.new(); l.position=Vector3(sx,0.66,-2.15); l.rotation=Vector3(deg_to_rad(-3.2),deg_to_rad(-sx*4.0),0); l.spot_range=110 if player else 55; l.spot_angle=36 if player else 34; l.spot_angle_attenuation=1.4; l.spot_attenuation=0.75; l.light_color=Color(0.90,0.95,1.0); l.light_energy=60; l.shadow_enabled=player and sx<0; l.visible=false; l.light_volumetric_fog_energy=0.6; l.shadow_bias=0.05; add_child(l); heads.append(l)
 	brakeL=OmniLight3D.new(); brakeL.position=Vector3(0,0.6,3.0); brakeL.omni_range=4.2; brakeL.layers=bit; brakeL.light_color=Color(1,0.05,0.02); brakeL.visible=false; add_child(brakeL)
+## shut lines: a dark shade of the body colour, not black, so thin gaps stay calm at a distance
+var _seam:StandardMaterial3D
+func seam()->Material:
+	if _seam==null: _seam=StandardMaterial3D.new(); _seam.roughness=0.7; _seam.metallic_specular=0.1; _seam.albedo_color=_seamc
+	return _seam
+var _seamc:=Color(0.02,0.02,0.02)
+static func coat(a:float)->Material:
+	var k="coat%d"%int(a*100); if not shared.has(k): shared[k]=RaceWorld.smat("coat",{"amount":a})
+	return shared[k]
 static func puff()->Texture2D:
 	if shared.has("puff"): return shared["puff"]
 	var im=Image.create(128,128,true,Image.FORMAT_RGBA8); var n=FastNoiseLite.new(); n.frequency=0.022; n.fractal_octaves=4; n.seed=4
