@@ -295,6 +295,7 @@ function knife(post, job) {
   const no = off.length, fat = new Uint8Array(N * WW), cover = new Uint8Array(N * WW), px = new Int32Array(N);
   for (let f = 0; f < N; f++) for (let j = R; j < W - R; j++) for (let i = R; i < W - R; i++) { const q = f * WW + j * W + i; if (masks[q]) for (let o = 0; o < no; o++) fat[q + off[o]] = 1; }
   for (let q = 0; q < fat.length; q++) if (masks[q]) fat[q] = 1; // the outermost rows too
+  const snap = v => Math.round(v * 32767) / 32767; // test grains exactly where they will be stored
   // how many pictures would this grain spoil? gives up once past lim
   function spoils(x, y, z, lim) {
     let h = 0;
@@ -307,7 +308,7 @@ function knife(post, job) {
     return h;
   }
   let n = 0, tried = 0, buf = [], kept0 = 0;
-  const put = (x, y, z) => { n++; buf.push(x * 32767, y * 32767, z * 32767); for (let i = 0; i < N; i++) for (let o = 0; o < no; o++) { const e = px[i] + off[o]; if (cover[e] < 250) cover[e]++; } };
+  const put = (x, y, z) => { n++; buf.push(Math.round(x * 32767), Math.round(y * 32767), Math.round(z * 32767)); for (let i = 0; i < N; i++) for (let o = 0; o < no; o++) { const e = px[i] + off[o]; if (cover[e] < 250) cover[e]++; } };
   const T0 = Date.now(); let last = T0;
   const flush = (phase, done) => { post({ grains: Int16Array.from(buf), n, tried, phase, done, ms: Date.now() - T0 }); buf = []; last = Date.now(); };
   const tick = phase => { if (Date.now() - last > 70) flush(phase, false); };
@@ -317,7 +318,7 @@ function knife(post, job) {
   let miss = 0;
   while (n < cap * .8 && Date.now() - T0 < seconds * 500) {
     for (let t = 0; t < 4000; t++) {
-      const x = rnd() * 2 - 1, y = rnd() * 2 - 1, z = rnd() * 2 - 1; if (x * x + y * y + z * z > .9999) continue; tried++;
+      const x = snap(rnd() * 2 - 1), y = snap(rnd() * 2 - 1), z = snap(rnd() * 2 - 1); if (x * x + y * y + z * z > .9999) continue; tried++;
       if (spoils(x, y, z, 0)) continue;
       let g = 0; for (let i = 0; i < N; i++) if (cover[px[i]] < need) g++;
       if (g >= want) { put(x, y, z); miss = 0; } else miss++;
@@ -335,7 +336,7 @@ function knife(post, job) {
       if (fat[q]) continue;
       for (let k = 0; k < 40; k++) {
         const c = z0 + (z1 - z0) * rnd(), e = (D - c) / D, xr = u * e, yr = v * e; tried++;
-        const x = xr * rot[m] + yr * rot[m + 3] + c * rot[m + 6], y = xr * rot[m + 1] + yr * rot[m + 4] + c * rot[m + 7], z = xr * rot[m + 2] + yr * rot[m + 5] + c * rot[m + 8];
+        const x = snap(xr * rot[m] + yr * rot[m + 3] + c * rot[m + 6]), y = snap(xr * rot[m + 1] + yr * rot[m + 4] + c * rot[m + 7]), z = snap(xr * rot[m + 2] + yr * rot[m + 5] + c * rot[m + 8]);
         const h = spoils(x, y, z, Math.min(best - 1, tol)); if (h < best) { best = h; bx = x; by = y; bz = z; if (!h) break; }
       }
       if (best <= tol && n < cap) { spoils(bx, by, bz, 99); put(bx, by, bz); }
