@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Once around</title>
+<meta name="claude:search" content="A ball of dust floats in a coloured room. A lamp shines through it, and as the ball turns its shadow plays a film of one whole life in 48 pictures, though no grain in the ball ever moves. Turn it by hand, hear it as a music box, stand at the lamp, follow one grain, or type a sentence and have a new ball carved that hides your words. Shadow art, digital sundial, interactive 3D sculpture.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gloock&family=Figtree:wght@400;500;600;900&display=swap">
+<style>
+:root{color-scheme:light;--ink:#23081f;--paper:#fff6f1;--now:#ff9d8a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#ff9d8a;color:var(--ink);font:500 16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Gloock,Georgia,serif;font-weight:400;line-height:1.05;margin:0;text-wrap:balance}
+.stage{position:relative;height:100%;min-height:560px;overflow:hidden;background:#ff9d8a}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab}
+#gl.held{cursor:grabbing}
+#ray{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}
+#ray.on{display:block}
+#ray line{stroke:#fff;stroke-width:1.5;stroke-dasharray:2 5;stroke-linecap:round}
+#ray circle{fill:none;stroke:#fff;stroke-width:2}
+.top{position:absolute;left:max(4vw,20px);top:max(3.4vh,20px);max-width:min(21rem,25vw);pointer-events:none}
+[data-view=lamp] .top,[data-view=near] .top{opacity:0}
+h1{font-size:clamp(36px,5.2vw,64px)}
+.top p{margin:.55em 0 0;font-size:17px;line-height:1.42}
+.dock{position:absolute;inset:auto 0 0;padding:0 max(4vw,20px) 18px;display:grid;gap:10px}
+.say{display:flex;justify-content:space-between;align-items:end;gap:20px}
+#cap{font:400 clamp(22px,2.6vw,32px)/1.1 Gloock,Georgia,serif;margin:0}
+#cap i{font-style:normal;opacity:.36}
+#stat{margin:0;flex:none;font-size:14px;text-align:right;font-variant-numeric:tabular-nums}
+#strip{display:block;width:100%;height:54px;touch-action:none;cursor:ew-resize;border-radius:4px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:600 15px/1 Figtree,system-ui,sans-serif;color:var(--ink);background:color-mix(in srgb,var(--paper) 72%,transparent);border:0;border-radius:22px;min-height:44px;padding:0 17px;cursor:pointer}
+button:hover{background:var(--paper)}
+button[aria-pressed=true],button.main{background:var(--ink);color:var(--paper)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+form{display:flex;gap:8px;flex:1 1 20rem;max-width:34rem}
+input{flex:1;font:500 16px/1 Figtree,system-ui,sans-serif;min-height:44px;border:0;border-radius:22px;padding:0 18px;background:var(--paper);color:var(--ink)}
+[hidden]{display:none!important}
+.how{background:var(--ink);color:var(--paper);padding:clamp(48px,7vw,96px) max(4vw,20px)}
+.in{max-width:1240px;margin:auto}
+.how h2{font-size:clamp(32px,4.6vw,52px);max-width:18ch}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:clamp(24px,4vw,56px);margin:clamp(28px,4vw,52px) 0 clamp(36px,5vw,64px)}
+.three p{margin:0;max-width:40ch;line-height:1.55}
+.three b{display:block;font:400 24px/1.15 Gloock,Georgia,serif;margin-bottom:.45em;color:var(--now)}
+#sheet{display:block;width:100%;cursor:pointer}
+.how small{display:block;font-size:14px;line-height:1.55;max-width:74ch;margin-top:20px;opacity:.82}
+.how a{color:inherit}
+#fail{position:absolute;inset:auto 20px 40%;text-align:center;font-size:18px}
+@media(max-width:900px){.top{max-width:21rem}}@media(max-width:640px){.top p{font-size:16px;max-width:19rem}#stat{font-size:13px;max-width:8.6rem}#tools{flex-wrap:nowrap;overflow-x:auto;gap:6px;margin-inline:-20px;padding-inline:20px;scrollbar-width:none}#tools button{flex:none}button{padding:0 15px}#strip{height:46px}.dock{padding-bottom:12px}}
+@media(prefers-reduced-motion:no-preference){button{transition:background .15s}.top{transition:opacity .5s}}
+</style>
+</head>
+<body>
+<main class="stage" id="stage">
+  <canvas id="gl" tabindex="0" aria-label="A ball of dust in front of a lamp. Its shadow on the wall shows a figure walking. Drag sideways, or use the left and right arrow keys, to turn the ball."></canvas>
+  <svg id="ray" aria-hidden="true"><line id="l1"/><line id="l2"/><circle id="c1" r="7"/><circle id="c2" r="11"/></svg>
+  <div class="top">
+    <h1>Once around</h1>
+    <p id="lede">This ball of dust never changes. Not one grain in it moves. Turn it in front of a lamp and its shadow lives a whole life.</p>
+  </div>
+  <p id="fail" hidden>This piece needs WebGL 2, which this browser has switched off.</p>
+  <div class="dock">
+    <div class="say"><p id="cap" aria-live="off">Carving</p><p id="stat"></p></div>
+    <canvas id="strip" aria-hidden="true"></canvas>
+    <div class="row" id="tools">
+      <button id="play" class="main">Pause</button>
+      <button id="snd" aria-pressed="false">Sound</button>
+      <button id="write">Hide your words in it</button>
+      <button id="lamp" aria-pressed="false">Stand at the lamp</button>
+      <button id="near" aria-pressed="false">Get close</button>
+      <button id="knock">Knock it</button>
+      <button id="one" aria-pressed="false">Follow one grain</button>
+      <button id="back" hidden>Back to the life</button>
+    </div>
+    <form id="form" class="row" hidden>
+      <input id="words" maxlength="220" autocomplete="off" aria-label="Your words, up to 24" placeholder="Up to 24 words">
+      <button class="main">Carve it</button><button type="button" id="cancel">Cancel</button>
+    </form>
+  </div>
+</main>
+<section class="how">
+  <div class="in">
+    <h2>Forty-eight pictures in one ball of dust</h2>
+    <div class="three">
+      <p><b>It was carved just now</b>Your browser began with a solid ball of dust and shone 48 pictures through it from 48 directions. Any grain that stood in the light of even one picture was removed. <span id="kept">What was kept</span> is what you see.</p>
+      <p><b>Every grain is in every picture</b>No grain belongs to the child or to the old woman. Each one is a speck of darkness in all 48 shadows at once, so changing one moment would mean recarving the life. Press “Follow one grain” to watch it.</p>
+      <p><b>Between pictures there is nothing</b>A few degrees off, the figure falls apart into dust. While it plays, the wall holds each picture until the next one lines up, as a cinema screen does. Turn the ball by hand, or knock it, and you see everything in between.</p>
+    </div>
+    <canvas id="sheet" aria-label="All 48 shadows, measured from the ball. Click one to turn the ball to it."></canvas>
+    <small>These are shadows of the ball itself, not the drawings it was carved from, so you can find the scars: stray light where 48 demands could not all be met. In the 1980s the mathematician Kenneth Falconer proved that a shape can exist whose shadow is a different chosen picture from almost every direction. The idea became known as the digital sundial.</small>
+  </div>
+</section>
+<script id="film-src">
+/*FILM*/
+</script>
+<script id="carve-src">
+/*CARVE*/
+</script>
+<script>
+/*MAIN*/
+</script>
+</body>
+</html>
